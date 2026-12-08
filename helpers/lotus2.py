@@ -689,7 +689,7 @@ def generate_lotus2_report(
                 "-amplicon_type",
                 region,
                 "-LCA_idthresh",
-                "97,95,93,91,88,78",
+                "97,95,93,91,88,78,0",
                 "-tax_group",
                 "fungi",
                 "-taxAligner",
