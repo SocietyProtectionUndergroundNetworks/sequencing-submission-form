@@ -21,8 +21,8 @@
         },
         {
           "flag": "-LCA_idthresh",
-          "value": "97,95,93,91,88,78",
-          "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum.",
+          "value": "97,95,93,91,88,78,0",
+          "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum, plus Kingdom. The final 0 means a hit at any identity can be assigned at Kingdom level; it is also what LotuS3 uses if only six values are given.",
           "why_we_chose_it": "This is different to the LotuS3 default, which is set based on ranking thresholds for prokaryotes. These values were selected after discussions with LotuS3 developers and ITS early users to be more conservative than the prokaryote default."
         },
         {
@@ -115,9 +115,9 @@
         },
         {
           "flag": "-LCA_idthresh",
-          "value": "97,95,93,91,88,78",
-          "what_it_does": "Same LCA mechanism as the ITS group above, but with an extra trailing 0% threshold (an extra, always-satisfied rank) compared to the ITS1/ITS2 setting.",
-          "why_we_chose_it": This is different to the LotuS3 default, which is set based on ranking thresholds for prokaryotes. Values selected after discussions with LotuS3 developers to be more conservative than the prokaryote default, but no per-rank identity calibration exists for SSU data."
+          "value": "97,95,93,91,88,78,0",
+          "what_it_does": "Same LCA mechanism and the same thresholds as the ITS1/ITS2 group above.",
+          "why_we_chose_it": "This is different to the LotuS3 default, which is set based on ranking thresholds for prokaryotes. Values selected after discussions with LotuS3 developers to be more conservative than the prokaryote default, but no per-rank identity calibration exists for SSU data."
         },
         {
           "flag": "-tax_group",
@@ -222,7 +222,7 @@
         {
           "flag": "-LCA_idthresh",
           "value": "97,95,93,91,88,78,0",
-          "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum.",
+          "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum, plus Kingdom (0, so any identity).",
           "why_we_chose_it": "PLACEHOLDER"
         },
         {
