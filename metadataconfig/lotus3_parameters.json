@@ -28,20 +28,20 @@
         {
           "flag": "-tax_group",
           "value": "fungi",
-          "what_it_does": "Restricts the taxonomic lineage lookups to the Fungi kingdom.",
-          "why_we_chose_it": "PLACEHOLDER"
+          "what_it_does": "Sets the target organism group for marker-specific processing steps. OTUs in which ITSx finds no fungal ITS signature are removed from the dataset before taxonomic assignment. For ITS amplicons this runs ITSx with the Fungi profile set (-t F) rather than scanning all eukaryote profiles.",
+          "why_we_chose_it": "The target of these analyses is the fungal community. Restricting ITSx to fungal profiles both removes non-fungal amplicons and reduces runtime."
         },
         {
           "flag": "-taxAligner",
           "value": "blast",
-          "what_it_does": "The alignment tool LotuS3 uses to match OTU sequences against the reference database (alternatives LotuS3 supports include e.g. SINTAX, LAMBDA).",
-          "why_we_chose_it": "PLACEHOLDER"
+          "what_it_does": "The similarity search tool LotuS3 uses to match OTU sequences against the reference database (alternatives LotuS3 supports include e.g. SINTAX, LAMBDA). Hits from this step are passed to the LotuS3 LCA step.",
+          "why_we_chose_it": "BLAST performs exhaustive searches and achieves a best hit more often than other tools. The compromise is runtime."
         },
         {
           "flag": "-clustering",
           "value": "vsearch",
-          "what_it_does": "Sequences are clustered into OTUs (Operational Taxonomic Units) at a fixed similarity threshold, rather than denoised into exact ASVs (Amplicon Sequence Variants).",
-          "why_we_chose_it": "PLACEHOLDER: why OTU clustering for ITS1/ITS2 specifically (note SSU offers both a VSEARCH/OTU and a DADA2/ASV analysis type side by side)."
+          "what_it_does": "Selects the de novo clustering algorithm for clustering sequences into OTUs (Operational Taxonomic Units) at a fixed similarity threshold. Writes each OTU as a consensus sequence of its cluster.",
+          "why_we_chose_it": "VSEARCH is open source and has been extensively benchmarked against algorithms including USEARCH."
         },
         {
           "flag": "-id",
