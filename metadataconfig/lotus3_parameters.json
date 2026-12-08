@@ -3,27 +3,27 @@
   "parameter_groups": [
     {
       "id": "its_unite",
-      "title": "ITS1 / ITS2 — UNITE reference database",
+      "title": "ITS1 / ITS2 amplicons for Ectomycorrhizal analyses",
       "analysis_types": ["ITS1", "ITS2"],
-      "summary": "Standard Illumina ITS1/ITS2 runs, clustered into OTUs with VSEARCH and classified against UNITE.",
+      "summary": "Standard Illumina ITS1/ITS2 runs, clustered into OTUs with VSEARCH and taxonomy assigned against UNITE.",
       "parameters": [
         {
           "flag": "-refDB / -tax4refDB",
           "value": "UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta / .tax",
-          "what_it_does": "The reference sequence database LotuS3 BLASTs OTUs against, and the matching taxonomy lookup file used to translate a hit into a taxonomic lineage.",
-          "why_we_chose_it": "PLACEHOLDER: why UNITE (vs. another ITS database) and why this particular UNITE release/version."
+          "what_it_does": "Specifies the reference sequence database LotuS3 BLASTs OTUs against, and the matching taxonomy lookup file used to translate a hit into a taxonomic lineage.",
+          "why_we_chose_it": "UNITE is the standard fungal ITS reference. It uses Species Hypotheses (SHs) that are versioned, stable identifiers comparable across studies and releases. We use the general release because UNITE recommends it for local BLAST searches, and this is how LotuS3 queries. We use the dynamic release that sets SH boundaries by taxonomic lineage rather than using the same clustering threshold across all taxa. Using the all eukaryote version rather than fungal only provides non-fungal outgroups to match off-target amplicons to for removal."
         },
         {
           "flag": "-amplicon_type",
           "value": "ITS1 or ITS2 (matches the region being processed)",
-          "what_it_does": "Tells LotuS3 which marker region is being processed; some of LotuS3's internal heuristics (e.g. primer/length handling) depend on this.",
-          "why_we_chose_it": "PLACEHOLDER"
+          "what_it_does": "Tells LotuS3 which marker region is being processed.",
+          "why_we_chose_it": "Specifying ITS controls which region is extracted by the software ITSx within LotuS3. Use ITS1 or ITS2 for data from each of these amplicons, respectively. For long-read ITS data, ITS can be entered, and both ITS1 and ITS2 regions will be extracted."
         },
         {
           "flag": "-LCA_idthresh",
           "value": "97,95,93,91,88,78",
           "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum.",
-          "why_we_chose_it": "PLACEHOLDER: why these specific six values rather than, e.g., LotuS3's own defaults for this amplicon type."
+          "why_we_chose_it": "This is different to the LotuS3 default, which is set based on ranking thresholds for prokaryotes. These values were selected after discussions with LotuS3 developers and ITS early users to be more conservative than the prokaryote default."
         },
         {
           "flag": "-tax_group",
@@ -115,9 +115,9 @@
         },
         {
           "flag": "-LCA_idthresh",
-          "value": "97,95,93,91,88,78,0",
+          "value": "97,95,93,91,88,78",
           "what_it_does": "Same LCA mechanism as the ITS group above, but with an extra trailing 0% threshold (an extra, always-satisfied rank) compared to the ITS1/ITS2 setting.",
-          "why_we_chose_it": "PLACEHOLDER: why SSU gets a 7-value threshold list where ITS1/ITS2 gets 6."
+          "why_we_chose_it": This is different to the LotuS3 default, which is set based on ranking thresholds for prokaryotes. Values selected after discussions with LotuS3 developers to be more conservative than the prokaryote default, but no per-rank identity calibration exists for SSU data."
         },
         {
           "flag": "-tax_group",
@@ -222,7 +222,7 @@
         {
           "flag": "-LCA_idthresh",
           "value": "97,95,93,91,88,78,0",
-          "what_it_does": "Same mechanism as the SSU group (7-value list, one more entry than the Illumina ITS1/ITS2 group).",
+          "what_it_does": "Percent-identity thresholds used by LotuS3's Lowest-Common-Ancestor (LCA) algorithm: the BLAST hit identity needed to accept a taxonomic assignment at each rank, from Species down to Phylum.",
           "why_we_chose_it": "PLACEHOLDER"
         },
         {
