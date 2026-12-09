@@ -12,6 +12,8 @@ from flask import (
     url_for,
     flash,
     request,
+    abort,
+    send_file,
 )
 from helpers.decorators import (
     approved_required,
@@ -261,6 +263,7 @@ def lotus3_compare():
         RUNS_SUBDIR,
         TOP_CHANGED_OTUS_ON_PAGE,
         compare_runs,
+        list_comparisons,
         list_project_folders,
         save_comparison,
     )
@@ -279,6 +282,7 @@ def lotus3_compare():
 
     result = None
     saved_dir = None
+    saved_url = None
     error = None
 
     if request.method == "POST":
@@ -306,6 +310,11 @@ def lotus3_compare():
                     top_n=TOP_CHANGED_OTUS_ON_PAGE,
                 )
                 saved_dir = save_comparison(folder, result, report_html)
+                saved_url = url_for(
+                    "admin.lotus3_compare_saved",
+                    folder=folder,
+                    comparison=os.path.basename(saved_dir),
+                )
             except Exception as e:
                 logger.exception("lotus3_compare failed")
                 error = f"Comparison failed: {e}"
@@ -321,6 +330,37 @@ def lotus3_compare():
         run_b=run_b,
         result=result,
         saved_dir=saved_dir,
+        saved_url=saved_url,
+        comparisons=list_comparisons(folder) if folder in projects else [],
         error=error,
         top_n=TOP_CHANGED_OTUS_ON_PAGE,
+    )
+
+
+@admin_bp.route(
+    "/admin/lotus3_compare/<folder>/<comparison>/",
+    defaults={"filename": "report.html"},
+    methods=["GET"],
+    endpoint="lotus3_compare_saved",
+)
+@admin_bp.route(
+    "/admin/lotus3_compare/<folder>/<comparison>/<filename>",
+    methods=["GET"],
+    endpoint="lotus3_compare_saved_file",
+)
+@login_required
+@admin_required
+@approved_required
+def lotus3_compare_saved(folder, comparison, filename):
+    """Serve a saved comparison's report.html, summary.json or TSV."""
+    import os
+    from helpers.lotus3_compare import saved_file_path
+
+    path = saved_file_path(folder, comparison, filename)
+    if path is None:
+        abort(404)
+    return send_file(
+        os.path.abspath(path),
+        as_attachment=filename != "report.html",
+        download_name=f"{comparison}-{filename}",
     )

@@ -13,6 +13,10 @@
       Project <strong>{{ project_label or folder }}</strong> (<code>{{ folder }}</code>):
       A = <strong>{{ result.run_a }}</strong>, B = <strong>{{ result.run_b }}</strong>.
     </p>
+    <p class="small">
+      Download: <a href="summary.json">summary.json</a> · <a href="changed_otus.tsv">changed_otus.tsv</a>
+      · <a href="/admin/lotus3_compare?folder={{ folder|urlencode }}">Compare page for this project</a>
+    </p>
     {% include "macros/_lotus3_compare_results.html" %}
   </div>
 </body>

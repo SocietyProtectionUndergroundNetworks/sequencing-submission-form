@@ -523,3 +523,56 @@ def save_comparison(folder, result, report_html, base_dir=SEQ_PROCESSED_DIR):
 
     logger.info("Saved LotuS3 comparison to %s", out_dir)
     return out_dir
+
+
+# --------------------------------------------------------------------------
+# Previously saved comparisons
+# --------------------------------------------------------------------------
+
+# Files of a saved comparison that may be served
+SAVED_FILES = ("report.html", "summary.json", "changed_otus.tsv")
+
+
+def list_comparisons(folder, base_dir=SEQ_PROCESSED_DIR):
+    """
+    Saved comparisons of a project, newest first, as dicts with name,
+    run_a, run_b and created (from the folder name's timestamp).
+    """
+    root = os.path.join(base_dir, folder, COMPARISONS_SUBDIR)
+    if not os.path.isdir(root):
+        return []
+    found = []
+    for name in sorted(os.listdir(root), reverse=True):
+        path = os.path.join(root, name)
+        if not os.path.isfile(os.path.join(path, "report.html")):
+            continue
+        entry = {"name": name, "run_a": None, "run_b": None}
+        entry["created"] = name[:19] if len(name) >= 19 else None
+        try:
+            with open(os.path.join(path, "summary.json")) as fh:
+                summary = json.load(fh)
+            entry["run_a"] = summary.get("run_a")
+            entry["run_b"] = summary.get("run_b")
+        except (OSError, ValueError):
+            pass
+        found.append(entry)
+    return found
+
+
+def saved_file_path(folder, comparison, filename, base_dir=SEQ_PROCESSED_DIR):
+    """
+    Path of one file of a saved comparison, or None. Only names that
+    exist on disk are accepted, so request values cannot escape the folder.
+    """
+    if filename not in SAVED_FILES:
+        return None
+    if folder not in os.listdir(base_dir):
+        return None
+    if comparison not in {
+        c["name"] for c in list_comparisons(folder, base_dir)
+    }:
+        return None
+    path = os.path.join(
+        base_dir, folder, COMPARISONS_SUBDIR, comparison, filename
+    )
+    return path if os.path.isfile(path) else None

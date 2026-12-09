@@ -38,7 +38,28 @@
       <noscript><div class="col-auto"><button class="btn btn-secondary">Show runs</button></div></noscript>
     </form>
 
+    {% if folder and comparisons %}
+    <div class="mb-4">
+      <h2 class="h5">Previous comparisons for this project</h2>
+      <table class="table table-sm table-bordered w-auto">
+        <thead class="table-light"><tr><th>Created (UTC)</th><th>Run A</th><th>Run B</th><th></th></tr></thead>
+        <tbody>
+          {% for c in comparisons %}
+          {% set link = url_for('admin.lotus3_compare_saved', folder=folder, comparison=c.name) %}
+          <tr>
+            <td>{{ c.created or '?' }}</td>
+            <td>{{ c.run_a or '?' }}</td>
+            <td>{{ c.run_b or '?' }}</td>
+            <td><a href="{{ link }}" target="_blank">Open report</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
     {% if folder and runs %}
+    <h2 class="h5">New comparison</h2>
     <form method="POST" action="{{ url_for('admin.lotus3_compare') }}" class="row g-2 align-items-end mb-4"
           onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Comparing…';">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -68,7 +89,8 @@
     {% if result %}
       {% if saved_dir %}
       <div class="alert alert-info">
-        Saved to <code>{{ saved_dir }}/</code> (<code>report.html</code>, <code>summary.json</code>, <code>changed_otus.tsv</code>).
+        Saved to <code>{{ saved_dir }}/</code> (<code>report.html</code>, <code>summary.json</code>, <code>changed_otus.tsv</code>).<br>
+        Link to share (admins only): <a href="{{ saved_url }}" target="_blank">{{ saved_url }}</a>
       </div>
       {% endif %}
       {% include "macros/_lotus3_compare_results.html" %}
