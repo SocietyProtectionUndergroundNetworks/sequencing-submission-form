@@ -41,6 +41,7 @@
     {% if folder and runs %}
     <form method="POST" action="{{ url_for('admin.lotus3_compare') }}" class="row g-2 align-items-end mb-4"
           onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Comparing…';">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
       <input type="hidden" name="folder" value="{{ folder }}">
       <div class="col-auto">
         <label for="run_a" class="form-label">Run A (baseline)</label>
