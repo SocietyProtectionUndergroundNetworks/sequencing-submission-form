@@ -335,7 +335,7 @@
             database with a taxonomy file, specified with -tax4refDB) adjusted to match Schüssler's 
             <a href="http://www.amf-phylogeny.com/">taxonomy</a>. These files can all be downloaded from 
             <a href="https://github.com/SocietyProtectionUndergroundNetworks/sequencing-submission-form/tree/master/lotus2_files">SPUN's Github</a>, 
-            as can the configuration file sdm_miSeq2_SSU_Spun.txt.
+            as can the sdm configuration file{% if ssu_sdm_file %} {{ ssu_sdm_file }}{% endif %}.
         </p>
 
         <h2>SSU Decontamination</h2>

@@ -1,4 +1,5 @@
 import logging
+import glob
 import os
 from flask_login import login_required
 from flask import (
@@ -73,9 +74,19 @@ def metadata_instructions():
 @admin_required
 @approved_required
 def lotus3_parameters():
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    old_sdm_files = sorted(
+        os.path.basename(p)
+        for p in glob.glob(
+            os.path.join(
+                project_root, "lotus2_files", "old_sdm_files", "sdm_*.txt"
+            )
+        )
+    )
     return render_template(
         "lotus3_parameters.html",
         doc=get_lotus3_parameters_doc(),
+        old_sdm_files=old_sdm_files,
     )
 
 
