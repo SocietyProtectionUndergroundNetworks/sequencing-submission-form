@@ -1,0 +1,205 @@
+{# Results of helpers.lotus3_compare.compare_runs. Used by the admin page
+   and by the standalone report.html saved with each comparison. #}
+{% set A = result.run_a %}{% set B = result.run_b %}
+{% set m = result.matching %}
+
+<style>
+  .cmp-results table { font-size: 0.875rem; }
+  .cmp-results td.num, .cmp-results th.num { text-align: right; white-space: nowrap; }
+  .cmp-results .diff-pos { color: #146c43; }
+  .cmp-results .diff-neg { color: #b02a37; }
+  .cmp-results .lineage-old { color: #b02a37; }
+  .cmp-results .lineage-new { color: #146c43; }
+  .cmp-results .unassigned { color: #888; font-style: italic; }
+  .cmp-results section { margin-bottom: 2.5rem; }
+  .cmp-results .run-a { color: #0b5ed7; font-weight: 600; }
+  .cmp-results .run-b { color: #a0520d; font-weight: 600; }
+</style>
+
+<div class="cmp-results">
+
+<section>
+  <h2>Runs</h2>
+  <table class="table table-sm table-bordered w-auto">
+    <thead class="table-light">
+      <tr><th></th><th>A: <span class="run-a">{{ A }}</span></th><th>B: <span class="run-b">{{ B }}</span></th></tr>
+    </thead>
+    <tbody>
+      {% set ra = result.runs[0] %}{% set rb = result.runs[1] %}
+      <tr><th>LotuS version</th><td>{{ ra.version or '?' }}</td><td {% if ra.version != rb.version %}class="table-warning"{% endif %}>{{ rb.version or '?' }}</td></tr>
+      <tr><th>Run date</th><td>{{ ra.generated or '?' }}</td><td>{{ rb.generated or '?' }}</td></tr>
+      {% for f in result.flag_names %}
+      <tr>
+        <th><code>{{ f }}</code></th>
+        <td>{{ ra.flags.get(f, '—') }}</td>
+        <td {% if ra.flags.get(f) != rb.flags.get(f) %}class="table-warning"{% endif %}>{{ rb.flags.get(f, '—') }}</td>
+      </tr>
+      {% endfor %}
+      <tr><th>OTUs</th><td class="num">{{ '{:,}'.format(ra.otus) }}</td><td class="num">{{ '{:,}'.format(rb.otus) }}</td></tr>
+      <tr><th>Samples</th><td class="num">{{ ra.samples }}</td><td class="num">{{ rb.samples }}</td></tr>
+      <tr><th>Reads</th><td class="num">{{ '{:,}'.format(ra.reads) }}</td><td class="num">{{ '{:,}'.format(rb.reads) }}</td></tr>
+    </tbody>
+  </table>
+  <p class="text-muted small">Highlighted cells differ between the runs.</p>
+</section>
+
+<section>
+  <h2>OTU matching</h2>
+  {% if m.identical_counts %}
+    <div class="alert alert-success">
+      Both runs have the same {{ m.matched_otus }} OTUs (matched by {{ m.matched_by }}) with identical read counts in every sample.
+      All differences below come from taxonomy assignment.
+    </div>
+  {% else %}
+    <div class="alert alert-warning">
+      The OTU tables differ, so clustering or read processing also changed. OTUs are matched by {{ m.matched_by }}.
+      Per-OTU taxonomy changes below cover the matched OTUs only.
+    </div>
+  {% endif %}
+  <table class="table table-sm table-bordered w-auto">
+    <tbody>
+      <tr><th>Matched OTUs</th><td class="num">{{ '{:,}'.format(m.matched_otus) }}</td></tr>
+      <tr><th>OTUs only in A</th><td class="num">{{ '{:,}'.format(m.only_a_otus) }}</td></tr>
+      <tr><th>OTUs only in B</th><td class="num">{{ '{:,}'.format(m.only_b_otus) }}</td></tr>
+      <tr><th>Reads in matched OTUs</th><td class="num">A {{ m.matched_reads_pct_a }}% · B {{ m.matched_reads_pct_b }}%</td></tr>
+      <tr><th>Shared samples</th><td class="num">{{ m.shared_samples }}</td></tr>
+      {% if m.only_a_samples %}<tr><th>Samples only in A</th><td>{{ m.only_a_samples|join(', ') }}</td></tr>{% endif %}
+      {% if m.only_b_samples %}<tr><th>Samples only in B</th><td>{{ m.only_b_samples|join(', ') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Assigned reads per rank</h2>
+  <p class="text-muted small">Share of each run's reads (and OTUs) that have a name at this rank. All OTUs of each run.</p>
+  <table class="table table-sm table-bordered w-auto">
+    <thead class="table-light">
+      <tr>
+        <th>Rank</th>
+        <th class="num">A reads</th><th class="num">B reads</th><th class="num">B − A</th>
+        <th class="num">A OTUs</th><th class="num">B OTUs</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in result.assignment %}
+      <tr>
+        <th>{{ r.rank }}</th>
+        <td class="num">{{ r.reads_pct_a }}%</td>
+        <td class="num">{{ r.reads_pct_b }}%</td>
+        <td class="num {% if r.reads_pct_diff > 0 %}diff-pos{% elif r.reads_pct_diff < 0 %}diff-neg{% endif %}">{{ '%+.2f'|format(r.reads_pct_diff) }}</td>
+        <td class="num">{{ '{:,}'.format(r.otus_a) }} ({{ r.otus_pct_a }}%)</td>
+        <td class="num">{{ '{:,}'.format(r.otus_b) }} ({{ r.otus_pct_b }}%)</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Taxonomy changes on matched OTUs</h2>
+  <p class="text-muted small">
+    For each rank: OTUs (and % of matched reads) whose name is the same, changed to another name,
+    gained a name in B, lost the name in B, or is unassigned in both.
+  </p>
+  <table class="table table-sm table-bordered w-auto">
+    <thead class="table-light">
+      <tr>
+        <th>Rank</th>
+        <th class="num">Same</th><th class="num">Changed</th><th class="num">Gained</th>
+        <th class="num">Lost</th><th class="num">Unassigned in both</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in result.changes %}
+      <tr>
+        <th>{{ r.rank }}</th>
+        {% for cat in ['same', 'changed', 'gained', 'lost', 'both_unassigned'] %}
+        <td class="num {% if cat in ['changed','lost'] and r[cat ~ '_otus'] %}diff-neg{% elif cat == 'gained' and r[cat ~ '_otus'] %}diff-pos{% endif %}">
+          {{ '{:,}'.format(r[cat ~ '_otus']) }} <span class="text-muted">({{ r[cat ~ '_reads_pct'] }}%)</span>
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Community composition</h2>
+  <p class="text-muted small">
+    Bray-Curtis dissimilarity between A and B for the same sample, on relative abundances at each level
+    (0 = identical, 1 = nothing in common). Unassigned reads count as one group.
+  </p>
+  <table class="table table-sm table-bordered w-auto">
+    <thead class="table-light">
+      <tr><th>Level</th><th class="num">Taxa A</th><th class="num">Taxa B</th><th class="num">Mean</th><th class="num">Median</th><th class="num">Max</th><th>Most different samples</th></tr>
+    </thead>
+    <tbody>
+      {% for c in result.composition %}
+      <tr>
+        <th>{{ c.level }}</th>
+        <td class="num">{{ c.taxa_a }}</td>
+        <td class="num">{{ c.taxa_b }}</td>
+        <td class="num">{{ c.bc_mean }}</td>
+        <td class="num">{{ c.bc_median }}</td>
+        <td class="num">{{ c.bc_max }}</td>
+        <td class="small">
+          {% for s in c.most_different_samples if s.bray_curtis > 0 %}{{ s.sample }} ({{ s.bray_curtis }}){% if not loop.last %}, {% endif %}{% else %}<span class="text-muted">—</span>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% for c in result.composition %}
+    <h3 class="h5 mt-4">Biggest shifts: {{ c.level }}</h3>
+    {% if c.top_shifts %}
+    <table class="table table-sm table-bordered w-auto">
+      <thead class="table-light"><tr><th>{{ c.level }}</th><th class="num">% reads A</th><th class="num">% reads B</th><th class="num">B − A</th></tr></thead>
+      <tbody>
+        {% for s in c.top_shifts %}
+        <tr>
+          <td>{% if s.taxon == 'unassigned' %}<span class="unassigned">unassigned</span>{% else %}{{ s.taxon }}{% endif %}</td>
+          <td class="num">{{ s.pct_a }}</td>
+          <td class="num">{{ s.pct_b }}</td>
+          <td class="num {% if s.diff > 0 %}diff-pos{% else %}diff-neg{% endif %}">{{ '%+.3f'|format(s.diff) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="text-muted">No differences at this level.</p>
+    {% endif %}
+  {% endfor %}
+</section>
+
+<section>
+  <h2>Matched OTUs whose taxonomy changed</h2>
+  <p>
+    {{ '{:,}'.format(result.changed_otus_total) }} OTUs, {{ result.changed_otus_reads_pct }}% of A's reads.
+    {% if result.changed_otus_total > top_n %}Showing the {{ top_n }} with most reads; all are in <code>changed_otus.tsv</code>.{% endif %}
+    Lineages start at the first rank that differs.
+  </p>
+  {% if result.changed_otus %}
+  <table class="table table-sm table-bordered">
+    <thead class="table-light">
+      <tr><th>OTU</th><th class="num">Reads</th><th class="num">% reads</th><th>First change</th><th>A</th><th>B</th></tr>
+    </thead>
+    <tbody>
+      {% for c in result.changed_otus[:top_n] %}
+      {% set i = c.first_changed_index %}
+      <tr>
+        <td>{{ c.otu_a }}{% if c.otu_b != c.otu_a %} / {{ c.otu_b }}{% endif %}</td>
+        <td class="num">{{ '{:,}'.format(c.reads) }}</td>
+        <td class="num">{{ c.reads_pct }}</td>
+        <td>{{ c.first_changed_rank }}</td>
+        <td class="lineage-old small">{% for v in c.lineage_a[i:] %}{% if v %}{{ v }}{% else %}<span class="unassigned">?</span>{% endif %}{% if not loop.last %} › {% endif %}{% endfor %}</td>
+        <td class="lineage-new small">{% for v in c.lineage_b[i:] %}{% if v %}{{ v }}{% else %}<span class="unassigned">?</span>{% endif %}{% if not loop.last %} › {% endif %}{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+</div>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LotuS3 comparison: {{ result.run_a }} vs {{ result.run_b }}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" integrity="sha512-jnSuA4Ss2PkkikSOLtYs8BlYIeeIK1h99ty4YfvRPAlzr377vr3CXDb7sb7eEEBYjDtcYj+AjBH3FLv5uSJuXg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body>
+  <div class="p-4">
+    <h1>LotuS3 comparison</h1>
+    <p>
+      Project <strong>{{ project_label or folder }}</strong> (<code>{{ folder }}</code>):
+      A = <strong>{{ result.run_a }}</strong>, B = <strong>{{ result.run_b }}</strong>.
+    </p>
+    {% include "macros/_lotus3_compare_results.html" %}
+  </div>
+</body>
+</html>

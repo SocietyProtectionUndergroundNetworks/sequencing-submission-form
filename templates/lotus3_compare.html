@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="/static/css/general.css" rel="stylesheet" type="text/css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" integrity="sha512-jnSuA4Ss2PkkikSOLtYs8BlYIeeIK1h99ty4YfvRPAlzr377vr3CXDb7sb7eEEBYjDtcYj+AjBH3FLv5uSJuXg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <title>Compare LotuS3 runs</title>
+</head>
+<body>
+  {% import 'macros/_navbar.html' as nav %}
+  {{ nav.render_navbar(logo_href='https://spun.earth', links=[
+      {'url': 'https://spun.earth', 'label': 'Spun Website'},
+      {'url': '/', 'label': 'App homepage'},
+      {'url': '/admin_operations', 'label': 'Admin operations'},
+      {'url': '/logout', 'label': 'Logout'},
+  ]) }}
+
+  <div class="p-4">
+    <h1>Compare LotuS3 runs</h1>
+    <p class="text-muted">
+      Runs are the subfolders of <code>lotus2_report/</code> in the project's folder, whether or not they are in the database.
+      Only projects with at least two runs are listed.
+    </p>
+
+    <form method="GET" action="{{ url_for('admin.lotus3_compare') }}" class="row g-2 align-items-end mb-3">
+      <div class="col-auto">
+        <label for="folder" class="form-label">Project</label>
+        <select id="folder" name="folder" class="form-select" onchange="this.form.submit()">
+          <option value="">Choose a project…</option>
+          {% for f, f_runs in projects.items() %}
+          <option value="{{ f }}" {% if f == folder %}selected{% endif %}>
+            {{ labels.get(f, '') }} ({{ f }}) · {{ f_runs|length }} runs
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <noscript><div class="col-auto"><button class="btn btn-secondary">Show runs</button></div></noscript>
+    </form>
+
+    {% if folder and runs %}
+    <form method="POST" action="{{ url_for('admin.lotus3_compare') }}" class="row g-2 align-items-end mb-4"
+          onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Comparing…';">
+      <input type="hidden" name="folder" value="{{ folder }}">
+      <div class="col-auto">
+        <label for="run_a" class="form-label">Run A (baseline)</label>
+        <select id="run_a" name="run_a" class="form-select" required>
+          {% for r in runs %}<option value="{{ r }}" {% if r == run_a %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <label for="run_b" class="form-label">Run B</label>
+        <select id="run_b" name="run_b" class="form-select" required>
+          {% for r in runs %}<option value="{{ r }}" {% if r == run_b or (not run_b and loop.index == 2) %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Compare</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if error %}
+      <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    {% if result %}
+      {% if saved_dir %}
+      <div class="alert alert-info">
+        Saved to <code>{{ saved_dir }}/</code> (<code>report.html</code>, <code>summary.json</code>, <code>changed_otus.tsv</code>).
+      </div>
+      {% endif %}
+      {% include "macros/_lotus3_compare_results.html" %}
+    {% endif %}
+  </div>
+</body>
+</html>

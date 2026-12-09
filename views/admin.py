@@ -225,3 +225,102 @@ def update_configuration():
 def see_vms():
     vms = list_existing_vms()
     return render_template("see_vms.html", vms=vms)
+
+
+def _lotus3_compare_folder_labels(folders):
+    """{seq_processed folder: project name} from uploads and meta projects."""
+    from helpers.dbm import session_scope
+    from models.db_model import SequencingUploadsTable, MetaProjectsTable
+
+    labels = {}
+    with session_scope() as session:
+        for uploads_folder, project_id in session.query(
+            SequencingUploadsTable.uploads_folder,
+            SequencingUploadsTable.project_id,
+        ).filter(SequencingUploadsTable.uploads_folder.in_(folders)):
+            labels[uploads_folder] = project_id
+        for results_folder, name in session.query(
+            MetaProjectsTable.results_folder, MetaProjectsTable.name
+        ).filter(MetaProjectsTable.results_folder.in_(folders)):
+            labels[results_folder] = name
+    return labels
+
+
+@admin_bp.route(
+    "/admin/lotus3_compare",
+    methods=["GET", "POST"],
+    endpoint="lotus3_compare",
+)
+@login_required
+@admin_required
+@approved_required
+def lotus3_compare():
+    import os
+    from helpers.lotus3_compare import (
+        SEQ_PROCESSED_DIR,
+        RUNS_SUBDIR,
+        TOP_CHANGED_OTUS_ON_PAGE,
+        compare_runs,
+        list_project_folders,
+        save_comparison,
+    )
+
+    projects = list_project_folders()
+    try:
+        labels = _lotus3_compare_folder_labels(list(projects))
+    except Exception as e:
+        logger.warning(f"lotus3_compare: could not load project names: {e}")
+        labels = {}
+
+    folder = request.values.get("folder", "")
+    runs = projects.get(folder, [])
+    run_a = request.values.get("run_a", "")
+    run_b = request.values.get("run_b", "")
+
+    result = None
+    saved_dir = None
+    error = None
+
+    if request.method == "POST":
+        # Only accept names we discovered on disk (no path traversal)
+        if folder not in projects:
+            error = "Unknown project folder."
+        elif run_a not in runs or run_b not in runs:
+            error = "Choose two runs from the list."
+        elif run_a == run_b:
+            error = "Choose two different runs."
+        else:
+            runs_root = os.path.join(SEQ_PROCESSED_DIR, folder, RUNS_SUBDIR)
+            try:
+                result = compare_runs(
+                    os.path.join(runs_root, run_a),
+                    os.path.join(runs_root, run_b),
+                    run_a,
+                    run_b,
+                )
+                report_html = render_template(
+                    "lotus3_compare_report.html",
+                    result=result,
+                    folder=folder,
+                    project_label=labels.get(folder, ""),
+                    top_n=TOP_CHANGED_OTUS_ON_PAGE,
+                )
+                saved_dir = save_comparison(folder, result, report_html)
+            except Exception as e:
+                logger.exception("lotus3_compare failed")
+                error = f"Comparison failed: {e}"
+                result = None
+
+    return render_template(
+        "lotus3_compare.html",
+        projects=projects,
+        labels=labels,
+        folder=folder,
+        runs=runs,
+        run_a=run_a,
+        run_b=run_b,
+        result=result,
+        saved_dir=saved_dir,
+        error=error,
+        top_n=TOP_CHANGED_OTUS_ON_PAGE,
+    )
