@@ -34,6 +34,17 @@ def format_lotus_command(command_string):
     return formatted_command
 
 
+def get_sdm_options_filename(command_string):
+    """File name of the -sdmopt file in a LotuS command, or None."""
+    if not command_string:
+        return None
+    parts = command_string.split()
+    for i, part in enumerate(parts[:-1]):
+        if part == "-sdmopt":
+            return os.path.basename(parts[i + 1])
+    return None
+
+
 def make_file_uri(app_root, relative_path):
     """Creates a file:/// URI from the absolute app root and the file's relative path."""
     if not relative_path:
@@ -269,6 +280,7 @@ def create_pdf_report(process_id):
         "missing_samples_ssu": missing_samples_ssu,
         "excluded_samples_ssu": excluded_samples_ssu,
         "ssu_formatted_command": format_lotus_command(ssu_command),
+        "ssu_sdm_file": get_sdm_options_filename(ssu_command),
         "ssu_lotus3_version": ssu_lotus3_version,
         "ssu_sdm_version": ssu_sdm_version,
         "ssu_contaminants_file_exists": os.path.exists(

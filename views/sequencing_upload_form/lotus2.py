@@ -40,16 +40,7 @@ def generate_lotus2_report():
     debug = request.form.get("debug")
     analysis_type_id = request.form.get("analysis_type_id")
     region = request.form.get("region")
-    sdmopt = request.form.get("sdmopt")
     parameters = {}
-    if sdmopt in [
-        "sdm_miSeq_ITS",
-        "sdm_miSeq_ITS_200",
-        "sdm_miSeq_ITS_forward",
-        "sdm_miSeq2_SSU_Spun",
-        "sdm_miSeq2_250",
-    ]:
-        parameters["sdmopt"] = sdmopt
 
     # 3. Handle directory pathing based on type
     if is_meta:
