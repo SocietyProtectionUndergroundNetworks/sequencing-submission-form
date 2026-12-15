@@ -25,8 +25,7 @@
           <th scope="col">#</th>
           <th scope="col">Project</th>
           <th scope="col">Uploads folder</th>
-          <th scope="col">Region 1</th>
-          <th scope="col">Region 2</th>
+          <th scope="col">Regions</th>
           <th scope="col">Nr of files uploaded</th>
           <th scope="col">Nr of files on disk</th>
           <th scope="col">Files size local</th>
@@ -51,9 +50,14 @@
                 </a>
               </td>
               <td>{{ upload.uploads_folder }}</td>
-              {{ render_analysis_cell('region_1', upload) }}
-              {{ render_analysis_cell('region_2', upload) }}              
-     
+              <td>
+                {% for region in upload.regions %}
+                  <div class="{% if not loop.last %}border-bottom pb-1 mb-1{% endif %}">
+                    {{ render_analysis_cell(region, upload) }}
+                  </div>
+                {% endfor %}
+              </td>
+
               <td>
                   {{ upload.nr_fastq_files_db_reported }}
               </td>              

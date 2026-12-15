@@ -1,6 +1,5 @@
-{% macro render_analysis_cell(region, upload) %}
-  <td>
-    <strong>{{ upload[region] }}</strong><br>
+{% macro render_analysis_cell(region_name, upload) %}
+    <strong>{{ region_name }}</strong><br>
     {% if upload.Sequencing_platform.strip() == 'Nanopore (ONT, any)' or upload.Sequencing_platform.strip() == 'ION Torrent' %}
       Sequencing platform: '{{ upload.Sequencing_platform }}'. No analysis yet
     {% else %}
@@ -8,7 +7,7 @@
         No files uploaded yet
       {% else %}
         Analysis:
-        {% for analysis in upload.analysis[upload[region]] %}
+        {% for analysis in upload.analysis[region_name] %}
             <div>
                 <strong>{{ analysis.analysis_type_name }}</strong><br>
 
@@ -22,5 +21,4 @@
         {% endfor %}
       {% endif %}
     {% endif %}
-  </td>
 {% endmacro %}

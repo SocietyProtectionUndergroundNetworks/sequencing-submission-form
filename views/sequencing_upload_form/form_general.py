@@ -50,6 +50,9 @@ def metadata_form():
         {key.split("/")[0]: None for key in primer_set_regions}.keys()
     )
     forward_to_reverse = primers_forward_to_reverse(primer_set_regions)
+    primer_pair_region = {
+        key: value.get("Region") for key, value in primer_set_regions.items()
+    }
     samples_data = []
     sequencer_ids = []
     regions = SequencingUpload.get_regions()
@@ -122,15 +125,21 @@ def metadata_form():
             )
 
             if samples_data_complete:
-                num_regions = process_data.get("Sequencing_regions_number", 1)
+                declared_regions = process_data["regions"]
+                num_regions = len(declared_regions)
                 for sample in samples_data_complete:
                     sequencer_list = sample.get("sequencer_ids", [])
-                    for i in range(num_regions):
-                        sequencer = (
-                            sequencer_list[i]
-                            if i < len(sequencer_list)
-                            else None
-                        )
+                    # Match by declared Region name rather than position --
+                    # sequencer_ids aren't returned in declared-region order,
+                    # so positional indexing only worked by luck for exactly
+                    # two regions.
+                    sequencer_by_region = {
+                        s.get("Region"): s
+                        for s in sequencer_list
+                        if s.get("Region")
+                    }
+                    for i, region_name in enumerate(declared_regions):
+                        sequencer = sequencer_by_region.get(region_name)
                         flat_sequencer_rows.append(
                             {
                                 "sample_id": sample.get("id"),
@@ -198,6 +207,7 @@ def metadata_form():
         sequencer_ids=sequencer_ids,
         forward_primers=forward_primers,
         forward_to_reverse=forward_to_reverse,
+        primer_pair_region=primer_pair_region,
         nr_files_per_sequence=nr_files_per_sequence,
         google_sheets_template_url=google_sheets_template_url,
         admin_contact_email=admin_contact_email,
@@ -237,6 +247,13 @@ def upload_process_common_fields():
         process_id = form_data["process_id"]
         if current_user.admin:
             from models.db_model import SequencingUploadsTable
+
+            if "regions" in form_data:
+                import json
+
+                SequencingUpload.update_regions(
+                    process_id, json.loads(form_data["regions"] or "[]")
+                )
 
             # Get the valid columns of the SequencingUploadsTable
             valid_fields = {

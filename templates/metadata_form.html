@@ -129,6 +129,62 @@
           {% set is_titled_territory = process_data and process_data['indigenous_territory_status'] == 'Titled/Legally Recognized' %}
           {% set is_land_status_selected = process_data and process_data['indigenous_territory_status'] %}
           {% set is_codesigned_collaboration = process_data and process_data['collaboration_type'] == 'Co-Designed/Partnered' %}
+
+          {% set existing_region_entries = process_data['region_primers'] if process_data else [] %}
+          <div class="form-group-region row mb-3" id="regions_section_row">
+            <small class="form-text text-danger error-message" style="display: none;"></small>
+            <label class="col-sm-3 col-form-label">Sequencing regions</label>
+            <div class="col-sm-9">
+              <small class="form-text" id="regions_help_text">Add one forward/reverse primer pair for each DNA region analysed in this project.</small>
+              <small class="form-text" id="regions_locked_hint" style="display: none;">Scripps/QIB uploads always use these two fixed regions.</small>
+              <div id="regions_container">
+                {% for entry in existing_region_entries %}
+                  <div class="region-block border rounded p-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <strong class="region-block-label">Region {{ loop.index }}</strong>
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-region-btn" {% if existing_region_entries|length < 2 %}style="display:none;"{% endif %}>Remove</button>
+                    </div>
+                    <label class="form-text mb-0">Forward primer</label>
+                    <select class="form-control forward-primer mb-1" data-field="forward_primer">
+                      <option value="">------</option>
+                      {% for fwd in forward_primers %}
+                        <option value="{{ fwd }}" {% if entry.forward_primer == fwd %}selected{% endif %}>{{ fwd }}</option>
+                      {% endfor %}
+                    </select>
+                    <label class="form-text mb-0">Reverse primer</label>
+                    <select class="form-control reverse-primer" data-field="reverse_primer">
+                      <option value="">------</option>
+                      {% if entry.forward_primer %}
+                        {% for reverse in forward_to_reverse.get(entry.forward_primer, []) %}
+                          <option value="{{ reverse }}" {% if entry.reverse_primer == reverse %}selected{% endif %}>{{ reverse }}</option>
+                        {% endfor %}
+                      {% endif %}
+                    </select>
+                  </div>
+                {% else %}
+                  <div class="region-block border rounded p-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <strong class="region-block-label">Region 1</strong>
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-region-btn" style="display:none;">Remove</button>
+                    </div>
+                    <label class="form-text mb-0">Forward primer</label>
+                    <select class="form-control forward-primer mb-1" data-field="forward_primer">
+                      <option value="">------</option>
+                      {% for fwd in forward_primers %}
+                        <option value="{{ fwd }}">{{ fwd }}</option>
+                      {% endfor %}
+                    </select>
+                    <label class="form-text mb-0">Reverse primer</label>
+                    <select class="form-control reverse-primer" data-field="reverse_primer">
+                      <option value="">------</option>
+                    </select>
+                  </div>
+                {% endfor %}
+              </div>
+              <button type="button" id="add_region_btn" class="btn btn-sm btn-outline-primary mt-1">+ Add region</button>
+            </div>
+          </div>
+
           {% for column_key, column_values in project_common_data.items() %}
             {% if column_key == "collaboration_type" %}
               <h5 class="mt-2" id="collaboration_type_heading" {% if not is_land_status_selected %}style="display:none;"{% endif %}>Engagement with indigenous communities</h5>
@@ -178,56 +234,6 @@
                       value="{{ process_data[column_key] }}"
                     {% endif %}
                   >
-                {% elif column_key == "region_1_forward_primer" %}
-                    <select class="form-control forward-primer" id="region_1_forward_primer" name="region_1_forward_primer" data-region="1">
-                      <option value="">------</option>
-                      {% for fwd in forward_primers %}
-                        <option value="{{ fwd }}"
-                            {% if process_data and process_data['region_1_forward_primer'] == fwd %}
-                                selected
-                            {% endif %}
-                        >{{ fwd }}</option>
-                      {% endfor %}
-                    </select>
-                {% elif column_key == "region_1_reverse_primer" %}
-                    <select class="form-control reverse-primer" id="region_1_reverse_primer" name="region_1_reverse_primer" data-region="1">
-                      <option value="">------</option>
-                      {% if process_data and process_data['region_1_forward_primer'] %}
-                        {% set forward_primer = process_data['region_1_forward_primer'] %}
-                        {% for reverse in forward_to_reverse[forward_primer] %}
-                            <option value="{{ reverse }}"
-                                {% if process_data and process_data['region_1_reverse_primer'] == reverse %}
-                                    selected
-                                {% endif %}
-                            >{{ reverse }}</option>
-                        {% endfor %}
-                    {% endif %}
-                    </select>                        
-                {% elif column_key == "region_2_forward_primer" %}
-                    <select class="form-control forward-primer" id="region_2_forward_primer" name="region_2_forward_primer" data-region="2">
-                      <option value="">------</option>
-                      {% for fwd in forward_primers %}
-                        <option value="{{ fwd }}"
-                            {% if process_data and process_data['region_2_forward_primer'] == fwd %}
-                                selected
-                            {% endif %}
-                        >{{ fwd }}</option>
-                      {% endfor %}                      
-                    </select>
-                {% elif column_key == "region_2_reverse_primer" %}
-                    <select class="form-control reverse-primer" id="region_2_reverse_primer" name="region_2_reverse_primer" data-region="2">
-                      <option value="">------</option>
-                      {% if process_data and process_data['region_2_forward_primer'] %}
-                        {% set forward_primer = process_data['region_2_forward_primer'] %}
-                        {% for reverse in forward_to_reverse[forward_primer] %}
-                            <option value="{{ reverse }}"
-                                {% if process_data and process_data['region_2_reverse_primer'] == reverse %}
-                                    selected
-                                {% endif %}
-                            >{{ reverse }}</option>
-                        {% endfor %}
-                      {% endif %}
-                    </select>
                 {% elif column_key == "indigenous_territory_status" %}
                     <select class="form-control" id="indigenous_territory_status" name="indigenous_territory_status">
                       <option value=""
@@ -589,21 +595,15 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
           <p>
             Based on the information you provided on step 3 (sequencing platform and primers)
-            you have {{ process_data["Sequencing_regions_number"] }} regions, and we expect {{ nr_files_per_sequence }} files per region. 
+            you have {{ process_data["nr_regions"] }} regions, and we expect {{ nr_files_per_sequence }} files per region.
           </p>
           {% if nr_files_per_sequence==2 %}
             <p>
                 Your sequencing provider should generate two files (one forward and one reverse) for each region.
             </p>
-            {% if process_data["Sequencing_regions_number"]==2 %}
-              <p>
-                For each region, the pair of files should have in their filename a common first part and then the number 1 or 2 followed by some more text and an ending of .fastq.gz
-              </p>
-            {% else %}
-              <p>
-                The pair of files should have in their filename a common first part and then the number 1 or 2 followed by some more text and an ending of .fastq.gz
-              </p>
-            {% endif %}
+            <p>
+              For each region, the pair of files should have in their filename a common first part and then the number 1 or 2 followed by some more text and an ending of .fastq.gz
+            </p>
 
             <p>
               For example, in a previous sequencing process, the for the sample Greece22_1 , we had 2 regions and there were 4 files produced:
@@ -777,7 +777,7 @@
       {% if (process_data and not process_data.using_scripps) or samples_data_complete %}
         <div id="next_to_step_6" class="next-to-step">
           <h4> Expected number of files per sequence is {{ nr_files_per_sequence }} </h4>
-          <h4> Number of sequencing regions is {{ process_data["Sequencing_regions_number"] }} </h4>
+          <h4> Number of sequencing regions is {{ process_data["nr_regions"] }} </h4>
           <h4> Total uploaded files {{ total_uploaded_files }}</h4>
           <table id="sequencerIDsTable" class="table-bordered">
               <thead>
@@ -1216,9 +1216,7 @@
   var isAdmin = {{ 'true' if is_admin else 'false' }};
   var project_common_data = {{ project_common_data|tojson|safe }};
   var samples_data = {{ samples_data|tojson|safe }};
-  var sequencing_regions_number = {{ process_data["Sequencing_regions_number"] if process_data["Sequencing_regions_number"] else 0 }};
-  var region_1_reverse_primer = "{{ process_data["region_1_reverse_primer"] }}"
-  var region_2_reverse_primer = "{{ process_data["region_2_reverse_primer"] }}"
+  var sequencing_regions_number = {{ process_data["nr_regions"] if process_data else 0 }};
 
   ////// ############################################# /////////
   ////// ## CSRF FOR ALL AJAX FORMS STARTS HERE ###### /////////
@@ -1351,58 +1349,209 @@
   ////// ############ STEP 3 STARTS HERE ############# /////////
   ////// ############################################# /////////
   const forwardToReverse = {{ forward_to_reverse | tojson }};
+  const primerPairRegion = {{ primer_pair_region | tojson }};
+
+  function regionForPair(forwardPrimer, reversePrimer) {
+      if (!forwardPrimer || !reversePrimer) return null;
+      return primerPairRegion[forwardPrimer + "/" + reversePrimer] || null;
+  }
+
+  // Every distinct region a forward primer could resolve to, across all of
+  // its possible reverse-primer pairings (almost always just one region,
+  // except e.g. ITS1 which can mean ITS1 or Full_ITS depending on the
+  // reverse primer picked alongside it).
+  function possibleRegionsForForward(forwardPrimer) {
+      var regions = [];
+      (forwardToReverse[forwardPrimer] || []).forEach(function(reversePrimer) {
+          var region = regionForPair(forwardPrimer, reversePrimer);
+          if (region && regions.indexOf(region) === -1) {
+              regions.push(region);
+          }
+      });
+      return regions;
+  }
+
+  // Resolved region names of every region block strictly above $block.
+  function usedRegionsAbove($block) {
+      var used = [];
+      $("#regions_container .region-block").each(function() {
+          if (this === $block[0]) {
+              return false; // stop -- reached $block itself
+          }
+          var region = regionForPair(
+              $(this).find(".forward-primer").val(),
+              $(this).find(".reverse-primer").val()
+          );
+          if (region) used.push(region);
+      });
+      return used;
+  }
+
+  // Hides forward/reverse options that would duplicate a region already
+  // declared in a block above this one. Admins are exempt -- they
+  // sometimes need to deliberately re-run/override a region.
+  function refreshRegionBlockOptions($block) {
+      if (isAdmin) return;
+
+      var usedAbove = usedRegionsAbove($block);
+      var $forwardSelect = $block.find(".forward-primer");
+      var $reverseSelect = $block.find(".reverse-primer");
+      var currentForward = $forwardSelect.val();
+      var currentReverse = $reverseSelect.val();
+
+      $forwardSelect.find("option").each(function() {
+          var forwardPrimer = $(this).val();
+          if (forwardPrimer === "" || forwardPrimer === currentForward) {
+              return;
+          }
+          var possibleRegions = possibleRegionsForForward(forwardPrimer);
+          var allDuplicates = possibleRegions.length > 0 && possibleRegions.every(function(region) {
+              return usedAbove.indexOf(region) !== -1;
+          });
+          $(this).toggle(!allDuplicates);
+      });
+
+      $reverseSelect.find("option").each(function() {
+          var reversePrimer = $(this).val();
+          if (reversePrimer === "" || reversePrimer === currentReverse) {
+              return;
+          }
+          var region = regionForPair(currentForward, reversePrimer);
+          $(this).toggle(!(region && usedAbove.indexOf(region) !== -1));
+      });
+  }
+
+  function refreshAllRegionBlockOptions() {
+      $("#regions_container .region-block").each(function() {
+          refreshRegionBlockOptions($(this));
+      });
+  }
+
+  // The previous region must be fully filled in (forward + reverse) before
+  // another one can be added.
+  function updateAddRegionButtonState() {
+      var $lastBlock = $("#regions_container .region-block").last();
+      var complete = Boolean(
+          $lastBlock.find(".forward-primer").val() &&
+          $lastBlock.find(".reverse-primer").val()
+      );
+      $("#add_region_btn").prop("disabled", !complete);
+  }
+
+  // Delegated so it keeps working on region blocks added later via
+  // "Add region" -- no per-block rebinding needed.
+  $(document).on("change", "#regions_container .forward-primer", function() {
+      var $block = $(this).closest(".region-block");
+      var forwardPrimer = $(this).val();
+      var reverseSelect = $block.find(".reverse-primer");
+
+      // Clear reverse options -- the forward primer changed, so any
+      // previously selected reverse primer no longer applies.
+      reverseSelect.empty().append('<option value="">------</option>');
+
+      if (forwardPrimer && forwardToReverse[forwardPrimer]) {
+          forwardToReverse[forwardPrimer].forEach(function(reversePrimer) {
+              reverseSelect.append('<option value="' + reversePrimer + '">' + reversePrimer + '</option>');
+          });
+      }
+
+      refreshAllRegionBlockOptions();
+      updateAddRegionButtonState();
+  });
+
+  $(document).on("change", "#regions_container .reverse-primer", function() {
+      refreshAllRegionBlockOptions();
+      updateAddRegionButtonState();
+  });
+
+  function renumberRegionBlocks() {
+      var $blocks = $("#regions_container .region-block");
+      $blocks.find(".remove-region-btn").toggle($blocks.length > 1);
+      $blocks.each(function(index) {
+          $(this).find(".region-block-label").text("Region " + (index + 1));
+      });
+  }
+
+  // Must match SequencingUpload.SCRIPPS_DEFAULT_REGIONS -- Scripps/QIB
+  // uploads always get these two regions, regardless of what's submitted.
+  const SCRIPPS_DEFAULT_REGIONS = [
+      {forward_primer: "ITS3", reverse_primer: "ITS4"},
+      {forward_primer: "WANDA", reverse_primer: "AML2"}
+  ];
+
+  // Scripps/QIB uploads show their (fixed) regions rather than hiding them,
+  // but locked -- they can't be added to, removed, or changed.
+  function setRegionsLocked(locked) {
+      var $container = $("#regions_container");
+
+      if (locked) {
+          var $blocks = $container.find(".region-block");
+          while ($blocks.length < SCRIPPS_DEFAULT_REGIONS.length) {
+              $container.append($container.find(".region-block").first().clone());
+              $blocks = $container.find(".region-block");
+          }
+          while ($blocks.length > SCRIPPS_DEFAULT_REGIONS.length) {
+              $blocks.last().remove();
+              $blocks = $container.find(".region-block");
+          }
+
+          $blocks.each(function(index) {
+              var entry = SCRIPPS_DEFAULT_REGIONS[index];
+              var $forward = $(this).find(".forward-primer");
+              var $reverse = $(this).find(".reverse-primer");
+
+              $forward.find("option").show();
+              $forward.val(entry.forward_primer);
+
+              $reverse.empty().append('<option value="">------</option>');
+              (forwardToReverse[entry.forward_primer] || []).forEach(function(reversePrimer) {
+                  $reverse.append('<option value="' + reversePrimer + '">' + reversePrimer + '</option>');
+              });
+              $reverse.val(entry.reverse_primer);
+          });
+
+          renumberRegionBlocks();
+          $container.find(".forward-primer, .reverse-primer").prop("disabled", true);
+          $container.find(".remove-region-btn").hide();
+          $("#add_region_btn").hide();
+          $("#regions_help_text").hide();
+          $("#regions_locked_hint").show();
+      } else {
+          $container.find(".forward-primer, .reverse-primer").prop("disabled", false);
+          $("#add_region_btn").show();
+          $("#regions_help_text").show();
+          $("#regions_locked_hint").hide();
+          renumberRegionBlocks();
+          refreshAllRegionBlockOptions();
+          updateAddRegionButtonState();
+      }
+  }
+
+  $(document).on("click", "#add_region_btn", function() {
+      if ($(this).prop("disabled")) {
+          return;
+      }
+      var $newBlock = $("#regions_container .region-block").first().clone();
+      $newBlock.find(".forward-primer").val("");
+      $newBlock.find(".forward-primer option").show();
+      $newBlock.find(".reverse-primer").empty().append('<option value="">------</option>');
+      $("#regions_container").append($newBlock);
+      renumberRegionBlocks();
+      refreshAllRegionBlockOptions();
+      updateAddRegionButtonState();
+  });
+
+  $(document).on("click", "#regions_container .remove-region-btn", function() {
+      $(this).closest(".region-block").remove();
+      renumberRegionBlocks();
+      refreshAllRegionBlockOptions();
+      updateAddRegionButtonState();
+  });
 
   $(document).ready(function() {
-    $(".forward-primer").change(function() {
-        var region = $(this).data("region");
-        var forwardPrimer = $(this).val();
-        var reverseSelect = $("#region_" + region + "_reverse_primer");
-
-        // Clear reverse options
-        reverseSelect.empty().append('<option value="">------</option>');
-
-        // Populate reverse options based on the selected forward primer
-        if (forwardPrimer && forwardToReverse[forwardPrimer]) {
-            forwardToReverse[forwardPrimer].forEach(function(reversePrimer) {
-                reverseSelect.append('<option value="' + reversePrimer + '">' + reversePrimer + '</option>');
-            });
-        }
-
-        // If a reverse primer was already selected in process_data, set it
-        if ( region == 1) {
-          var selectedReverse = region_1_reverse_primer; 
-        } else {
-          var selectedReverse = region_2_reverse_primer;
-        }
-        
-        if (selectedReverse) {
-            reverseSelect.val(selectedReverse);
-        }
-    });
-
-    // Trigger change event to populate reverse primers on page load
-    $(".forward-primer").each(function() {
-        var region = $(this).data("region");
-        var forwardPrimer = $(this).val();
-        var reverseSelect = $("#region_" + region + "_reverse_primer");
-
-        // If a forward primer is selected, populate reverse primers
-        if (forwardPrimer && forwardToReverse[forwardPrimer]) {
-            forwardToReverse[forwardPrimer].forEach(function(reversePrimer) {
-                reverseSelect.append('<option value="' + reversePrimer + '">' + reversePrimer + '</option>');
-            });
-
-            // If a reverse primer was already selected, set it
-            if ( region == 1) {
-              var selectedReverse = region_1_reverse_primer; 
-            } else {
-              var selectedReverse = region_2_reverse_primer;
-            }
-            if (selectedReverse) {
-                reverseSelect.val(selectedReverse);
-            }
-        }
-    });
+      renumberRegionBlocks();
+      refreshAllRegionBlockOptions();
+      updateAddRegionButtonState();
   });
 
   function enableForm_step_3() {
@@ -1428,6 +1577,13 @@
         }
       }
     });
+
+    // #regions_section_row isn't a .form-group (its contents are managed
+    // by JS, not the generic per-field loop above). It's always shown --
+    // for Scripps/QIB uploads the regions are fixed, so it's locked rather
+    // than hidden.
+    $('#regions_section_row').show();
+    setRegionsLocked(!usingScrippsNoChecked);
   }
   function toggleRow(rowSelector, show, fieldSelector, isCheckbox) {
     if (show) {
@@ -1544,6 +1700,33 @@
               permitsErrorMessage.text('You must confirm you have obtained the necessary permits.').show();
           } else {
               permitsErrorMessage.text('').hide();
+          }
+
+          // Collect the declared regions (not a .form-group, so not
+          // covered by the generic each-loop above) and validate them
+          // when they're relevant (hidden/bypassed for Scripps uploads).
+          var regionsData = [];
+          $('#regions_container .region-block').each(function() {
+              regionsData.push({
+                  forward_primer: $(this).find('.forward-primer').val() || '',
+                  reverse_primer: $(this).find('.reverse-primer').val() || ''
+              });
+          });
+          formData.append('regions', JSON.stringify(regionsData));
+
+          var regionsErrorMessage = $('#regions_section_row .error-message');
+          if ($('#using_scripps_no').is(':checked')) {
+              var regionsValid = regionsData.length > 0 && regionsData.every(function(r) {
+                  return r.forward_primer && r.reverse_primer;
+              });
+              if (!regionsValid) {
+                  isValid = false;
+                  regionsErrorMessage.text('Please select a forward and reverse primer for every region.').show();
+              } else {
+                  regionsErrorMessage.text('').hide();
+              }
+          } else {
+              regionsErrorMessage.text('').hide();
           }
 
           if (isValid) {

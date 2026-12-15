@@ -9,6 +9,7 @@ from collections import defaultdict
 from helpers.dbm import session_scope
 from models.db_model import (
     SequencingUploadsTable,
+    SequencingUploadRegionsTable,
     SequencingSamplesTable,
     SequencingSequencerIDsTable,
     SequencingAnalysisTable,
@@ -48,6 +49,27 @@ def create_samples_gpkg():
         )
 
         sample_ids = [sample.id for sample, _ in rows]
+        upload_ids = {upload.id for _, upload in rows}
+
+        # Declared regions per upload (upload-level metadata, not the
+        # actual observed regions_by_sample computed below)
+        declared_region_rows = (
+            session.query(
+                SequencingUploadRegionsTable.sequencingUploadId,
+                SequencingUploadRegionsTable.region,
+            )
+            .filter(
+                SequencingUploadRegionsTable.sequencingUploadId.in_(
+                    upload_ids
+                ),
+                SequencingUploadRegionsTable.region.isnot(None),
+            )
+            .order_by(SequencingUploadRegionsTable.position)
+            .all()
+        )
+        declared_regions_by_upload = defaultdict(list)
+        for r in declared_region_rows:
+            declared_regions_by_upload[r.sequencingUploadId].append(r.region)
 
         # Distinct DNA regions per sample
         region_rows = (
@@ -105,8 +127,9 @@ def create_samples_gpkg():
                     "Sequencing_facility": upload.Sequencing_facility,
                     "Expedition_lead": upload.Expedition_lead,
                     "Collaborators": upload.Collaborators,
-                    "region_1": upload.region_1,
-                    "region_2": upload.region_2,
+                    "declared_regions": ", ".join(
+                        declared_regions_by_upload.get(upload.id, [])
+                    ),
                     "Extraction_method": upload.Extraction_method,
                     # Sample-level fields
                     "sample_db_id": sample.id,
