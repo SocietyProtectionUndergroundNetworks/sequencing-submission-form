@@ -1558,10 +1558,10 @@ class SequencingUpload:
 
         # Build the region/primer dictionary specific to this process
         region_dict = {}
-        for r_num in [1, 2]:
+        for entry in process_data.get("region_primers", []):
             seqs = get_sequences_based_on_primers(
-                process_data.get(f"region_{r_num}_forward_primer"),
-                process_data.get(f"region_{r_num}_reverse_primer"),
+                entry.get("forward_primer"),
+                entry.get("reverse_primer"),
             )
             if seqs:
                 region_dict[seqs["Region"]] = {
