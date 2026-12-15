@@ -4,6 +4,8 @@ from helpers.lotus2 import parse_lotus2_read_stats
 from models.db_model import (
     MetaProjectsTable,
     MetaProjectUploadsTable,
+    SequencingUploadsTable,
+    SequencingUploadRegionsTable,
     SequencingAnalysisTypesTable,
     SequencingAnalysisTable,
 )
@@ -129,9 +131,9 @@ class MetaProject:
             from helpers.metadata_check import get_sequences_based_on_primers
 
             for upload_db in meta.uploads:
-                for r_num in [1, 2]:
-                    fwd = getattr(upload_db, f"region_{r_num}_forward_primer")
-                    rev = getattr(upload_db, f"region_{r_num}_reverse_primer")
+                for region_row in upload_db.sequencing_upload_regions:
+                    fwd = region_row.forward_primer
+                    rev = region_row.reverse_primer
                     if fwd and rev:
                         seqs = get_sequences_based_on_primers(fwd, rev)
                         if seqs and seqs["Region"] in region_list:
@@ -159,16 +161,13 @@ class MetaProject:
 
     @classmethod
     def get_regions(cls, meta_project_id):
-        from models.db_model import (
-            MetaProjectUploadsTable,
-            SequencingUploadsTable,
-        )
-
         with session_scope() as session:
             results = (
-                session.query(
-                    SequencingUploadsTable.region_1,
-                    SequencingUploadsTable.region_2,
+                session.query(SequencingUploadRegionsTable.region)
+                .join(
+                    SequencingUploadsTable,
+                    SequencingUploadRegionsTable.sequencingUploadId
+                    == SequencingUploadsTable.id,
                 )
                 .join(
                     MetaProjectUploadsTable,
@@ -181,13 +180,9 @@ class MetaProject:
                 .all()
             )
 
-            regions = set()
-            for row in results:
-                # Row is a tuple like ('SSU', None)
-                if row[0]:
-                    regions.add(str(row[0]).strip())
-                if row[1]:
-                    regions.add(str(row[1]).strip())
+            regions = {
+                str(row.region).strip() for row in results if row.region
+            }
 
             final_list = sorted([r for r in regions if r])
             return final_list

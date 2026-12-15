@@ -722,14 +722,10 @@ def sanitize_data(data):
 def build_region_primer_dict(process_data):
     region_primer_dict = {}
 
-    for i in [1, 2]:
-        region_key = f"region_{i}"
-        forward_key = f"{region_key}_forward_primer"
-        reverse_key = f"{region_key}_reverse_primer"
-
-        region_name = process_data[region_key]
-        forward_name = process_data[forward_key]
-        reverse_name = process_data[reverse_key]
+    for entry in process_data.get("region_primers", []):
+        region_name = entry["region"]
+        forward_name = entry["forward_primer"]
+        reverse_name = entry["reverse_primer"]
 
         # Get primer sequences
         primer_seqs = get_sequences_based_on_primers(
