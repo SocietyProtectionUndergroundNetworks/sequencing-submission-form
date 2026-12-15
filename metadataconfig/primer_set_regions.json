@@ -123,5 +123,12 @@
     "Region": "Other",
     "Forward Primer": "",
     "Reverse Primer": ""
+  },
+  "FRE-F/FRE-R": {
+    "Region": "SSU",
+    "Forward Primer": "GTTGAATTTTAGCCYTGGC",
+    "Forward Primer Revcomp": "GCCARGGCTAAAATTCAAC",
+    "Reverse Primer": "CCCAAAAACTTTGATTTCTCW",
+    "Reverse Primer Revcomp": "WGAGAAATCAAAGTTTTTGGG"
   }
 }
