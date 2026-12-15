@@ -50,6 +50,9 @@ def metadata_form():
         {key.split("/")[0]: None for key in primer_set_regions}.keys()
     )
     forward_to_reverse = primers_forward_to_reverse(primer_set_regions)
+    primer_pair_region = {
+        key: value.get("Region") for key, value in primer_set_regions.items()
+    }
     samples_data = []
     sequencer_ids = []
     regions = SequencingUpload.get_regions()
@@ -204,6 +207,7 @@ def metadata_form():
         sequencer_ids=sequencer_ids,
         forward_primers=forward_primers,
         forward_to_reverse=forward_to_reverse,
+        primer_pair_region=primer_pair_region,
         nr_files_per_sequence=nr_files_per_sequence,
         google_sheets_template_url=google_sheets_template_url,
         admin_contact_email=admin_contact_email,
