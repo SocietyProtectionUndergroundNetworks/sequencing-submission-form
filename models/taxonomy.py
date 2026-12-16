@@ -397,7 +397,7 @@ class TaxonomyManager:
             query = query.filter(OTU.sample_id == sample_id)
 
             # Conditionally add region filter
-            if region in ["ITS1", "ITS2", "SSU"]:
+            if region in ["ITS1", "ITS2", "SSU", "SSUFre"]:
                 query = query.filter(
                     SequencingAnalysisTypesTable.region == region
                 )

@@ -310,6 +310,10 @@ def test_get_region():
     assert SequencingUpload.get_region("ITS9mun", "ITS4ngsUni") == "Full_ITS"
     assert SequencingUpload.get_region("AML1", "AML2") == "SSU"
     assert SequencingUpload.get_region("LROR", "LR5") == "LSU"
+    # FRE-F/FRE-R is its own region ("SSUFre"), distinct from "SSU", even
+    # though it targets the same underlying AMF community via a different
+    # primer pair -- so declaring both on one upload doesn't collide.
+    assert SequencingUpload.get_region("FRE-F", "FRE-R") == "SSUFre"
 
     # Test for non-existent primer sets
     assert SequencingUpload.get_region("UNKNOWN_F", "UNKNOWN_R") is None
@@ -370,6 +374,17 @@ def test_get_regions(db_session, mocker, app):
 
     # Test Case 6: No regions declared
     assert regions_for([]) == []
+
+    # Test Case 6b: WANDA/AML2 ("SSU") and FRE-F/FRE-R ("SSUFre") can be
+    # declared together on one upload without colliding -- they're
+    # different primer sets for the same AMF community, but distinct
+    # regions.
+    assert regions_for(
+        [
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+            {"forward_primer": "FRE-F", "reverse_primer": "FRE-R"},
+        ]
+    ) == ["SSU", "SSUFre"]
 
     # Test Case 7: Primers for Region 1 don't match, Region 2 valid
     assert regions_for(

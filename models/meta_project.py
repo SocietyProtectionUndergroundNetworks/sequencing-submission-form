@@ -376,6 +376,9 @@ class MetaProject:
                                 "SSU_dada2",
                                 "SSU_vsearch",
                                 "SSU_eukaryome",
+                                "SSUFre_dada2",
+                                "SSUFre_vsearch",
+                                "SSUFre_eukaryome",
                             ]:
                                 genus_file = "amf_physeq_by_genus.pdf"
 

@@ -41,11 +41,13 @@ class Ecoregion:
                 )
             ).label("num_sequencing_samples_ITS")
 
-            # Count for SSU
+            # Count for SSU (including SSUFre -- the FRE-F/FRE-R primer
+            # pair targeting the same AMF community via a different
+            # primer set)
             num_sequencing_samples_SSU = func.count(
                 func.distinct(
                     case(
-                        (ssi.Region == "SSU", ss.id),
+                        (ssi.Region.in_(["SSU", "SSUFre"]), ss.id),
                         else_=None,
                     )
                 )

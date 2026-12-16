@@ -2568,8 +2568,13 @@ class SequencingUpload:
                     ):
                         os.symlink(target_path, symlink_path)
 
-            # Determine the correct folder name for SSU
-            region_path = region if region != "SSU" else "SSU_dada2"
+            # Determine the correct folder name for SSU/SSUFre
+            if region == "SSU":
+                region_path = "SSU_dada2"
+            elif region == "SSUFre":
+                region_path = "SSUFre_dada2"
+            else:
+                region_path = region
             base_lotus_path = os.path.join(
                 base_path, lotus2_report_folder, region_path
             )
@@ -2711,7 +2716,7 @@ class SequencingUpload:
             }
 
             # Add region-specific source paths for SSU and ITS regions
-            if region == "SSU":
+            if region in ["SSU", "SSUFre"]:
                 file_mappings["amf_physeq.Rdata"] = {
                     "source": os.path.join(
                         base_r_output_path,

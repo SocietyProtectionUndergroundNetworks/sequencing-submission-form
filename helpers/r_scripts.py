@@ -449,11 +449,12 @@ def generate_rscripts_report(
     try:
         container = client.containers.get("spun-r-service")
 
-        # Determine R script based on region
+        # Determine R script based on region. SSUFre (FRE-F/FRE-R) targets
+        # the same AMF community as SSU, just via a different primer pair.
         r_script = (
-            "EcM_decontam_taxonomic_filtering.R"
-            if region != "SSU"
-            else "AMF_decontam_taxonomic_filtering.R"
+            "AMF_decontam_taxonomic_filtering.R"
+            if region in ("SSU", "SSUFre")
+            else "EcM_decontam_taxonomic_filtering.R"
         )
 
         # Ensure output directory exists (Flask side)
@@ -497,8 +498,8 @@ def generate_rscripts_report(
                 otu_full_data, process_id, analysis_id
             )
 
-        # For SSU_dada2, generate the VTX file:
-        if str(analysis_type_id) == "1":
+        # For SSU_dada2/SSUFre_dada2, generate the VTX file:
+        if analysis_type.name in ("SSU_dada2", "SSUFre_dada2"):
             generate_vtx_file(lotus_2_dir, output_dir)
 
     except Exception as e:

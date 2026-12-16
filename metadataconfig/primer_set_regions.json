@@ -125,7 +125,7 @@
     "Reverse Primer": ""
   },
   "FRE-F/FRE-R": {
-    "Region": "SSU",
+    "Region": "SSUFre",
     "Forward Primer": "GTTGAATTTTAGCCYTGGC",
     "Forward Primer Revcomp": "GCCARGGCTAAAATTCAAC",
     "Reverse Primer": "CCCAAAAACTTTGATTTCTCW",
