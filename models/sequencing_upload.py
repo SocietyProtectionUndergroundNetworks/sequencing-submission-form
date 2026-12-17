@@ -26,6 +26,7 @@ from helpers.bucket import (
 from models.db_model import (
     ResolveEcoregionsTable,
     SequencingUploadsTable,
+    SequencingUploadRegionsTable,
     SequencingSamplesTable,
     SequencingSequencerIDsTable,
     SequencingFilesUploadedTable,
@@ -87,14 +88,19 @@ class SequencingUpload:
             )
 
             # Calculate the number of regions
-            upload.nr_regions = 0
-            upload.regions = []
-            if upload.region_1 is not None:
-                upload.nr_regions += 1
-                upload.regions.append(upload.region_1)
-            if upload.region_2 is not None:
-                upload.nr_regions += 1
-                upload.regions.append(upload.region_2)
+            region_primers = cls._get_region_primers(
+                session, filtered_dict["id"]
+            )
+            locked_regions = cls._get_regions_with_sequencer_ids(
+                session, filtered_dict["id"]
+            )
+            for entry in region_primers:
+                entry["has_sequencer_ids"] = entry["region"] in locked_regions
+            upload.region_primers = region_primers
+            upload.regions = [
+                r["region"] for r in region_primers if r["region"]
+            ]
+            upload.nr_regions = len(upload.regions)
 
             # Convert the instance to a dictionary
             # including the custom attribute
@@ -194,14 +200,14 @@ class SequencingUpload:
                 upload.nr_fastq_files_db_reported = len(db_reported_files)
 
                 # Calculate the number of regions
-                upload.nr_regions = 0
-                upload.regions = []
-                if upload.region_1 is not None:
-                    upload.nr_regions += 1
-                    upload.regions.append(upload.region_1)
-                if upload.region_2 is not None:
-                    upload.nr_regions += 1
-                    upload.regions.append(upload.region_2)
+                region_primers = cls._get_region_primers(
+                    session, filtered_dict["id"]
+                )
+                upload.region_primers = region_primers
+                upload.regions = [
+                    r["region"] for r in region_primers if r["region"]
+                ]
+                upload.nr_regions = len(upload.regions)
 
                 # Count the number of samples associated with this upload
                 nr_samples = (
@@ -477,36 +483,70 @@ class SequencingUpload:
         # Return the corresponding region if it exists
         return primer_to_region.get(primer_set, None)
 
+    @staticmethod
+    def _get_regions_with_sequencer_ids(session, upload_id):
+        """
+        Returns the set of declared region names that already have at
+        least one sequencer ID recorded for this upload. Primer pairs
+        resolving to these regions are locked against edit/removal --
+        see update_regions().
+        """
+        rows = (
+            session.query(SequencingSequencerIDsTable.Region)
+            .join(
+                SequencingSamplesTable,
+                SequencingSequencerIDsTable.sequencingSampleId
+                == SequencingSamplesTable.id,
+            )
+            .filter(SequencingSamplesTable.sequencingUploadId == upload_id)
+            .distinct()
+            .all()
+        )
+        return {row[0] for row in rows if row[0]}
+
+    @staticmethod
+    def _get_region_primers(session, upload_id):
+        """
+        Returns the declared regions for an upload, in declared order, as
+        a list of {"region", "forward_primer", "reverse_primer"} dicts.
+        """
+        rows = (
+            session.query(SequencingUploadRegionsTable)
+            .filter_by(sequencingUploadId=upload_id)
+            .order_by(SequencingUploadRegionsTable.position)
+            .all()
+        )
+        return [
+            {
+                "region": row.region,
+                "forward_primer": row.forward_primer,
+                "reverse_primer": row.reverse_primer,
+            }
+            for row in rows
+        ]
+
     @classmethod
-    def get_regions(
-        cls,
-        region_1_forward_primer=None,
-        region_1_reverse_primer=None,
-        region_2_forward_primer=None,
-        region_2_reverse_primer=None,
-    ):
-        # Initialize a list to keep regions in order
+    def get_regions(cls, process_id=None):
+        """
+        Returns the list of declared region names for an upload (in
+        declared order), including "Other" entries for regions declared
+        with no primer pair. Returns [] when process_id is None (e.g. the
+        new-upload form, before anything has been declared yet).
+        """
+        if process_id is None:
+            return []
+
+        with session_scope() as session:
+            region_primers = cls._get_region_primers(session, process_id)
+
         regions = []
-        # Check for empty string primers and return "Other" region
-        if region_1_forward_primer == "" and region_1_reverse_primer == "":
-            regions.append("Other")
-        elif region_1_forward_primer and region_1_reverse_primer:
-            region_1 = cls.get_region(
-                region_1_forward_primer, region_1_reverse_primer
-            )
-            if region_1:
-                regions.append(region_1)
-
-        if region_2_forward_primer == "" and region_2_reverse_primer == "":
-            regions.append("Other")
-        elif region_2_forward_primer and region_2_reverse_primer:
-            region_2 = cls.get_region(
-                region_2_forward_primer, region_2_reverse_primer
-            )
-            if region_2:
-                regions.append(region_2)
-
-        # Return the regions in the order they were added
+        for entry in region_primers:
+            forward_primer = entry["forward_primer"]
+            reverse_primer = entry["reverse_primer"]
+            if forward_primer == "" and reverse_primer == "":
+                regions.append("Other")
+            elif entry["region"]:
+                regions.append(entry["region"])
         return regions
 
     @classmethod
@@ -616,45 +656,42 @@ class SequencingUpload:
 
             return samples_list
 
+    # Fields superseded by SequencingUploadRegionsTable -- never written
+    # to SequencingUploadsTable directly anymore, see create()/update_regions().
+    _LEGACY_REGION_FIELDS = (
+        "region_1",
+        "region_1_forward_primer",
+        "region_1_reverse_primer",
+        "region_2",
+        "region_2_forward_primer",
+        "region_2_reverse_primer",
+        "Sequencing_regions_number",
+        "regions",
+    )
+
+    SCRIPPS_DEFAULT_REGIONS = [
+        {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+        {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+    ]
+
     @classmethod
     def create(cls, datadict):
+        if datadict["using_scripps"] == "yes":
+            regions_input = cls.SCRIPPS_DEFAULT_REGIONS
+            # Default platform for Scripps/QIB uploads, unless an admin
+            # explicitly picked a different one (the field is otherwise
+            # hidden from non-admins, who submit it unset).
+            if datadict.get("Sequencing_platform") in (None, "", "0"):
+                datadict["Sequencing_platform"] = "Illumina NextSeq"
+        else:
+            regions_input = json.loads(datadict.get("regions") or "[]")
+
         with session_scope() as session:
 
             # Create a new instance of SequencingUploadsTable
             new_upload = SequencingUploadsTable(
                 user_id=current_user.id,
             )
-
-            if datadict["using_scripps"] == "yes":
-                datadict["region_1_forward_primer"] = "ITS3"
-                datadict["region_1_reverse_primer"] = "ITS4"
-                datadict["region_2_forward_primer"] = "WANDA"
-                datadict["region_2_reverse_primer"] = "AML2"
-                datadict["region_1"] = "ITS2"
-                datadict["region_2"] = "SSU"
-                # Default platform for Scripps/QIB uploads, unless an admin
-                # explicitly picked a different one (the field is otherwise
-                # hidden from non-admins, who submit it unset).
-                if datadict.get("Sequencing_platform") in (None, "", "0"):
-                    datadict["Sequencing_platform"] = "Illumina NextSeq"
-            else:
-                datadict["region_1"] = cls.get_region(
-                    datadict["region_1_forward_primer"],
-                    datadict["region_1_reverse_primer"],
-                )
-
-            if datadict["region_2_forward_primer"] in (
-                "0",
-                None,
-                "",
-            ) and datadict["region_2_reverse_primer"] in ("0", None, ""):
-                datadict["Sequencing_regions_number"] = 1
-            else:
-                datadict["Sequencing_regions_number"] = 2
-                datadict["region_2"] = cls.get_region(
-                    datadict["region_2_forward_primer"],
-                    datadict["region_2_reverse_primer"],
-                )
 
             # Dynamically set attributes from datadict
             boolean_yes_no_fields = (
@@ -664,6 +701,8 @@ class SequencingUpload:
                 "exclude_from_global_mapping",
             )
             for key, value in datadict.items():
+                if key in cls._LEGACY_REGION_FIELDS:
+                    continue
                 if key in boolean_yes_no_fields:
                     value = str(value).lower() == "yes"
                 if hasattr(new_upload, key):
@@ -676,6 +715,8 @@ class SequencingUpload:
             session.refresh(new_upload)
 
             new_upload_id = new_upload.id
+
+            cls._set_regions(session, new_upload_id, regions_input)
 
             id_str = f"{new_upload_id:05}"
 
@@ -696,6 +737,76 @@ class SequencingUpload:
             session.commit()
 
             return new_upload_id
+
+    @classmethod
+    def _set_regions(cls, session, upload_id, regions_input):
+        """
+        Inserts one SequencingUploadRegionsTable row per entry in
+        regions_input (a list of {"forward_primer", "reverse_primer"}
+        dicts), in list order. An entry with both primers explicitly blank
+        resolves to the "Other" region, matching the pre-existing
+        get_regions() behaviour for a declared-but-primerless region.
+        """
+        for position, entry in enumerate(regions_input, start=1):
+            forward_primer = entry.get("forward_primer")
+            reverse_primer = entry.get("reverse_primer")
+            if forward_primer == "" and reverse_primer == "":
+                region = "Other"
+            elif forward_primer and reverse_primer:
+                region = cls.get_region(forward_primer, reverse_primer)
+            else:
+                region = None
+            session.add(
+                SequencingUploadRegionsTable(
+                    sequencingUploadId=upload_id,
+                    position=position,
+                    region=region,
+                    forward_primer=forward_primer,
+                    reverse_primer=reverse_primer,
+                )
+            )
+        session.commit()
+
+    @classmethod
+    def update_regions(cls, process_id, regions_input):
+        """
+        Replaces all declared regions for an existing upload with
+        regions_input (same shape as create()'s). Used when editing an
+        upload's project-common-data step after initial creation.
+
+        Raises ValueError if regions_input would remove or change the
+        primer pair of a region that already has sequencer IDs recorded
+        for it -- once sequencer IDs exist for a primer pair, that pair
+        is locked and can only be left as-is.
+        """
+        with session_scope() as session:
+            current_entries = cls._get_region_primers(session, process_id)
+            locked_regions = cls._get_regions_with_sequencer_ids(
+                session, process_id
+            )
+
+        if locked_regions:
+            new_pairs = {
+                (entry.get("forward_primer"), entry.get("reverse_primer"))
+                for entry in regions_input
+            }
+            for entry in current_entries:
+                if entry["region"] not in locked_regions:
+                    continue
+                pair = (entry["forward_primer"], entry["reverse_primer"])
+                if pair not in new_pairs:
+                    raise ValueError(
+                        "Cannot edit or remove the "
+                        f"{entry['forward_primer']}/{entry['reverse_primer']}"
+                        f" primer pair ({entry['region']}) -- sequencer IDs"
+                        " have already been recorded for it."
+                    )
+
+        with session_scope() as session:
+            session.query(SequencingUploadRegionsTable).filter_by(
+                sequencingUploadId=process_id
+            ).delete()
+            cls._set_regions(session, process_id, regions_input)
 
     @classmethod
     def get_sequencer_ids(self, sequencingUploadId):
@@ -777,6 +888,40 @@ class SequencingUpload:
             session.query(SequencingSequencerIDsTable).filter(
                 SequencingSequencerIDsTable.id.in_(sequencer_ids_subquery)
             ).delete(synchronize_session=False)
+
+    @classmethod
+    def delete_file_records_for_upload(cls, upload_id: int):
+        """
+        Deletes the sequencing_files_uploaded DB records for this
+        upload. Does not touch local disk or the cloud bucket -- meant
+        to be used alongside "Delete local files" (which removes the
+        on-disk files but leaves these records behind) to also clear
+        out the now-stale DB records.
+
+        Returns the number of records deleted.
+        """
+        with session_scope() as session:
+            file_ids_subquery = (
+                session.query(SequencingFilesUploadedTable.id)
+                .join(
+                    SequencingSequencerIDsTable,
+                    SequencingFilesUploadedTable.sequencerId
+                    == SequencingSequencerIDsTable.id,
+                )
+                .join(
+                    SequencingSamplesTable,
+                    SequencingSequencerIDsTable.sequencingSampleId
+                    == SequencingSamplesTable.id,
+                )
+                .filter(SequencingSamplesTable.sequencingUploadId == upload_id)
+                .subquery()
+            )
+
+            return (
+                session.query(SequencingFilesUploadedTable)
+                .filter(SequencingFilesUploadedTable.id.in_(file_ids_subquery))
+                .delete(synchronize_session=False)
+            )
 
     @classmethod
     def prepend_run_name_to_sequencer_ids(self, upload_id: int):
@@ -895,7 +1040,7 @@ class SequencingUpload:
 
             upload = cls.get(id)
 
-            regions = [upload["region_1"], upload["region_2"]]
+            regions = upload["regions"]
 
             for sample in samples:
                 sequencer_ids = (
@@ -1145,7 +1290,6 @@ class SequencingUpload:
         with session_scope() as session:
 
             # Retrieve the SequencingUpload instance
-            # to get Sequencing_regions_number
             upload_instance = (
                 session.query(SequencingUploadsTable)
                 .filter_by(id=process_id)
@@ -1157,8 +1301,10 @@ class SequencingUpload:
                     f"No SequencingUpload found with ID: {process_id}"
                 )
 
-            # Get the number of regions from the SequencingUpload instance
-            expected_regions_number = upload_instance.Sequencing_regions_number
+            # Get the number of declared regions for this upload
+            expected_regions_number = len(
+                cls._get_region_primers(session, process_id)
+            )
 
             # Query to get all samples related to the given process_id
             samples = (
@@ -1500,10 +1646,10 @@ class SequencingUpload:
 
         # Build the region/primer dictionary specific to this process
         region_dict = {}
-        for r_num in [1, 2]:
+        for entry in process_data.get("region_primers", []):
             seqs = get_sequences_based_on_primers(
-                process_data.get(f"region_{r_num}_forward_primer"),
-                process_data.get(f"region_{r_num}_reverse_primer"),
+                entry.get("forward_primer"),
+                entry.get("reverse_primer"),
             )
             if seqs:
                 region_dict[seqs["Region"]] = {
@@ -2510,8 +2656,13 @@ class SequencingUpload:
                     ):
                         os.symlink(target_path, symlink_path)
 
-            # Determine the correct folder name for SSU
-            region_path = region if region != "SSU" else "SSU_dada2"
+            # Determine the correct folder name for SSU/SSUFre
+            if region == "SSU":
+                region_path = "SSU_dada2"
+            elif region == "SSUFre":
+                region_path = "SSUFre_dada2"
+            else:
+                region_path = region
             base_lotus_path = os.path.join(
                 base_path, lotus2_report_folder, region_path
             )
@@ -2653,7 +2804,7 @@ class SequencingUpload:
             }
 
             # Add region-specific source paths for SSU and ITS regions
-            if region == "SSU":
+            if region in ["SSU", "SSUFre"]:
                 file_mappings["amf_physeq.Rdata"] = {
                     "source": os.path.join(
                         base_r_output_path,

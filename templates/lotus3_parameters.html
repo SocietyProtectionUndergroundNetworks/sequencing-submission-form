@@ -98,9 +98,8 @@
     <h2>sdm options files</h2>
     <p>
       Each LotuS3 run picks one "sdm options" file (in <code>lotus2_files/</code>) that controls read quality
-      filtering, primer matching and demultiplexing before clustering/denoising happens. The file is chosen
-      automatically from the upload's <code>Sequencing_platform</code>, unless an admin explicitly overrides it
-      from the dropdown on the project page (Step 12).
+      filtering, primer matching and demultiplexing before clustering/denoising happens. There is one file per
+      region: the same file is used whatever the upload's <code>Sequencing_platform</code>.
     </p>
 
     <table class="table table-bordered params-table">
@@ -133,6 +132,15 @@
         {% endfor %}
       </tbody>
     </table>
+
+    {% if old_sdm_files %}
+    <p class="mt-4">
+      <strong>Older sdm files.</strong> Files we no longer use
+      ({% for f in old_sdm_files %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %})
+      are kept in <code>lotus2_files/old_sdm_files/</code>, with what they did and how much they were used, in
+      <a href="https://github.com/SocietyProtectionUndergroundNetworks/sequencing-submission-form/blob/master/lotus2_files/old_sdm_files/README.md" target="_blank">its README on GitHub</a>.
+    </p>
+    {% endif %}
 
     <p class="text-muted mt-4">
       Source of truth for the actual commands: <code>helpers/lotus2.py</code>. Source of truth for this

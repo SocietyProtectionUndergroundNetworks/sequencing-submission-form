@@ -37,8 +37,7 @@
           <th scope="col">Uploads folder</th>
           <th scope="col">Nr of Samples</th>
           <th scope="col">Nr of Regions</th>
-          <th scope="col">Region 1</th>
-          <th scope="col">Region 2</th>
+          <th scope="col">Regions</th>
           <th scope="col">Nr of Sequencer IDs</th>
           <th scope="col">Sequencer with missing primer counts</th>
           <th scope="col">Nr of files per sequence</th>
@@ -75,10 +74,15 @@
               <td>{{ upload.uploads_folder }}</td>
               <td>{{ upload.nr_samples }}</td>
               <td>{{ upload.nr_regions }}</td>
-              
-              {{ render_analysis_cell('region_1', upload) }}
-              {{ render_analysis_cell('region_2', upload) }}  
-            
+
+              <td>
+                {% for region in upload.regions %}
+                  <div class="{% if not loop.last %}border-bottom pb-1 mb-1{% endif %}">
+                    {{ render_analysis_cell(region, upload) }}
+                  </div>
+                {% endfor %}
+              </td>
+
               <td class="{% if upload.nr_sequencer_ids < (upload.nr_samples * upload.nr_regions) %}text-danger{% endif %}">
                   {{ upload.nr_sequencer_ids }}
               </td>

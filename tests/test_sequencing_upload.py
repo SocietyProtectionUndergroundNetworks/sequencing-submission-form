@@ -12,12 +12,15 @@ from tests.test_helpers import (
 # Assuming models.db_model.py contains Base and SequencingUploadsTable
 from models.db_model import (
     SequencingUploadsTable,
+    SequencingUploadRegionsTable,
     SequencingAnalysisTypesTable,
     SequencingSamplesTable,
     SequencingAnalysisTable,
+    SequencingFilesUploadedTable,
     OTU,
 )
 from models.sequencing_upload import SequencingUpload
+from models.sequencing_sequencer_ids import SequencingSequencerId
 
 
 # The test function for SequencingUpload.create
@@ -48,10 +51,16 @@ def test_create_sequencing_upload(db_session, mocker, app):
     assert created_record.user_id == test_user_id_1
     assert created_record.project_id == test_data["project_id"]
     assert created_record.using_scripps is False
-    assert created_record.region_1 == SequencingUpload.get_region(
+    region_rows = (
+        db_session.query(SequencingUploadRegionsTable)
+        .filter_by(sequencingUploadId=sequencing_upload_id)
+        .order_by(SequencingUploadRegionsTable.position)
+        .all()
+    )
+    assert len(region_rows) == 1
+    assert region_rows[0].region == SequencingUpload.get_region(
         "ITS3", "ITS4"
     )  # Default primers in helper
-    assert created_record.Sequencing_regions_number == 1
     assert created_record.uploads_folder is not None
     assert f"{sequencing_upload_id:05}" in created_record.uploads_folder
 
@@ -78,14 +87,20 @@ def test_create_sequencing_upload(db_session, mocker, app):
     )
 
     assert created_record_scripps.using_scripps is True
-    assert created_record_scripps.region_1_forward_primer == "ITS3"
-    assert created_record_scripps.region_1_reverse_primer == "ITS4"
-    assert created_record_scripps.region_2_forward_primer == "WANDA"
-    assert created_record_scripps.region_2_reverse_primer == "AML2"
-    assert created_record_scripps.region_1 == "ITS2"
-    assert created_record_scripps.region_2 == "SSU"
+    scripps_region_rows = (
+        db_session.query(SequencingUploadRegionsTable)
+        .filter_by(sequencingUploadId=sequencing_upload_id_scripps)
+        .order_by(SequencingUploadRegionsTable.position)
+        .all()
+    )
+    assert len(scripps_region_rows) == 2
+    assert scripps_region_rows[0].forward_primer == "ITS3"
+    assert scripps_region_rows[0].reverse_primer == "ITS4"
+    assert scripps_region_rows[1].forward_primer == "WANDA"
+    assert scripps_region_rows[1].reverse_primer == "AML2"
+    assert scripps_region_rows[0].region == "ITS2"
+    assert scripps_region_rows[1].region == "SSU"
     assert created_record_scripps.Sequencing_platform == "Illumina NextSeq"
-    assert created_record_scripps.Sequencing_regions_number == 2
 
     # An admin can see and override Sequencing_platform even when using
     # Scripps/QIB -- the hardcoded default must not clobber that choice.
@@ -147,19 +162,35 @@ def test_get_sequencing_upload(db_session, mocker):
         "latest_metadata_filename": "dummy_meta_get.txt",
         "uploads_folder": "98765_20240501XYZABC",
         "Sequencing_platform": "Element Biosciences AVITI",
-        "region_1": "RegionX",
-        "region_2": "RegionY",
         "sequencing_upload_filedata": {"status": "processed", "reads": 1000},
         "using_scripps": False,
         "metadata_upload_confirmed": True,
         "files_uploading_confirmed": True,
-        "Sequencing_regions_number": 2,
         "share_url": "http://share.url/test",
     }
     dummy_upload = SequencingUploadsTable(**initial_record_data)
     db_session.add(dummy_upload)
     db_session.commit()
     db_session.refresh(dummy_upload)
+    db_session.add_all(
+        [
+            SequencingUploadRegionsTable(
+                sequencingUploadId=dummy_upload.id,
+                position=1,
+                region="RegionX",
+                forward_primer="ITS3",
+                reverse_primer="ITS4",
+            ),
+            SequencingUploadRegionsTable(
+                sequencingUploadId=dummy_upload.id,
+                position=2,
+                region="RegionY",
+                forward_primer="WANDA",
+                reverse_primer="AML2",
+            ),
+        ]
+    )
+    db_session.commit()
 
     # 2. Call the get method
     retrieved_data = SequencingUpload.get(dummy_upload.id)
@@ -186,15 +217,22 @@ def test_get_sequencing_upload(db_session, mocker):
         latest_metadata_filename="single.csv",
         uploads_folder="single_folder",
         Sequencing_platform="Other Platform",
-        region_1="SingleRegionA",
-        region_2=None,
-        Sequencing_regions_number=1,
         sequencing_upload_filedata={},
         using_scripps=False,
     )
     db_session.add(single_region_upload)
     db_session.commit()
     db_session.refresh(single_region_upload)
+    db_session.add(
+        SequencingUploadRegionsTable(
+            sequencingUploadId=single_region_upload.id,
+            position=1,
+            region="SingleRegionA",
+            forward_primer="ITS3",
+            reverse_primer="ITS4",
+        )
+    )
+    db_session.commit()
 
     retrieved_single_region = SequencingUpload.get(single_region_upload.id)
     assert retrieved_single_region["nr_regions"] == 1
@@ -274,6 +312,10 @@ def test_get_region():
     assert SequencingUpload.get_region("ITS9mun", "ITS4ngsUni") == "Full_ITS"
     assert SequencingUpload.get_region("AML1", "AML2") == "SSU"
     assert SequencingUpload.get_region("LROR", "LR5") == "LSU"
+    # FRE-F/FRE-R is its own region ("SSUFre"), distinct from "SSU", even
+    # though it targets the same underlying AMF community via a different
+    # primer pair -- so declaring both on one upload doesn't collide.
+    assert SequencingUpload.get_region("FRE-F", "FRE-R") == "SSUFre"
 
     # Test for non-existent primer sets
     assert SequencingUpload.get_region("UNKNOWN_F", "UNKNOWN_R") is None
@@ -283,89 +325,259 @@ def test_get_region():
 
 
 # New test function for SequencingUpload.get_regions
-def test_get_regions():
+def test_get_regions(db_session, mocker, app):
     """
     Tests the get_regions method of the SequencingUpload class.
     This test relies on the actual primer_set_regions.json file.
+    Regions are now declared via SequencingUpload.update_regions()
+    against a real upload row, rather than passed as region_N_* kwargs.
     """
-    # Test Case 1: One valid region
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="ITS3", region_1_reverse_primer="ITS4"
+    sequencing_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app
     )
-    assert regions == ["ITS2"]
+
+    def regions_for(regions_input):
+        SequencingUpload.update_regions(sequencing_upload_id, regions_input)
+        return SequencingUpload.get_regions(sequencing_upload_id)
+
+    # Test Case 1: One valid region
+    assert regions_for(
+        [{"forward_primer": "ITS3", "reverse_primer": "ITS4"}]
+    ) == ["ITS2"]
 
     # Test Case 2: Two valid regions
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="ITS3",
-        region_1_reverse_primer="ITS4",
-        region_2_forward_primer="WANDA",
-        region_2_reverse_primer="AML2",
-    )
-    assert regions == ["ITS2", "SSU"]
+    assert regions_for(
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ]
+    ) == ["ITS2", "SSU"]
 
-    # Test Case 3: Region 1 with empty strings, Region 2 None
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="", region_1_reverse_primer=""
-    )
-    assert regions == ["Other"]
+    # Test Case 3: Region 1 with empty strings (declared, no primer pair)
+    assert regions_for([{"forward_primer": "", "reverse_primer": ""}]) == [
+        "Other"
+    ]
 
     # Test Case 4: Region 1 valid, Region 2 empty strings
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="ITS3",
-        region_1_reverse_primer="ITS4",
-        region_2_forward_primer="",
-        region_2_reverse_primer="",
-    )
-    assert regions == ["ITS2", "Other"]
+    assert regions_for(
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {"forward_primer": "", "reverse_primer": ""},
+        ]
+    ) == ["ITS2", "Other"]
 
     # Test Case 5: Region 1 empty strings, Region 2 valid
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="",
-        region_1_reverse_primer="",
-        region_2_forward_primer="WANDA",
-        region_2_reverse_primer="AML2",
-    )
-    assert regions == ["Other", "SSU"]
+    assert regions_for(
+        [
+            {"forward_primer": "", "reverse_primer": ""},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ]
+    ) == ["Other", "SSU"]
 
-    # Test Case 6: No regions provided (all None)
-    regions = SequencingUpload.get_regions()
-    assert regions == []
+    # Test Case 6: No regions declared
+    assert regions_for([]) == []
+
+    # Test Case 6b: WANDA/AML2 ("SSU") and FRE-F/FRE-R ("SSUFre") can be
+    # declared together on one upload without colliding -- they're
+    # different primer sets for the same AMF community, but distinct
+    # regions.
+    assert regions_for(
+        [
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+            {"forward_primer": "FRE-F", "reverse_primer": "FRE-R"},
+        ]
+    ) == ["SSU", "SSUFre"]
 
     # Test Case 7: Primers for Region 1 don't match, Region 2 valid
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="NonExistentF",
-        region_1_reverse_primer="NonExistentR",
-        region_2_forward_primer="AML1",
-        region_2_reverse_primer="AML2",
-    )
-    assert regions == ["SSU"]  # Only region 2 should be added
+    assert regions_for(
+        [
+            {
+                "forward_primer": "NonExistentF",
+                "reverse_primer": "NonExistentR",
+            },
+            {"forward_primer": "AML1", "reverse_primer": "AML2"},
+        ]
+    ) == [
+        "SSU"
+    ]  # Only region 2 should be added
 
     # Test Case 8: Primers for Region 1 valid, Region 2 don't match
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="ITS3",
-        region_1_reverse_primer="ITS4",
-        region_2_forward_primer="NonExistentF",
-        region_2_reverse_primer="NonExistentR",
-    )
-    assert regions == ["ITS2"]  # Only region 1 should be added
+    assert regions_for(
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {
+                "forward_primer": "NonExistentF",
+                "reverse_primer": "NonExistentR",
+            },
+        ]
+    ) == [
+        "ITS2"
+    ]  # Only region 1 should be added
 
-    # Test Case 9: Only one primer provided
-    # for a region (should not add region)
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer="ITS3",
-        region_1_reverse_primer=None,  # Missing reverse primer
+    # Test Case 9: Only one primer provided for a region
+    # (should not add region)
+    assert (
+        regions_for([{"forward_primer": "ITS3", "reverse_primer": None}]) == []
     )
-    assert regions == []
-
-    regions = SequencingUpload.get_regions(
-        region_1_forward_primer=None,  # Missing forward primer
-        region_1_reverse_primer="ITS4",
+    assert (
+        regions_for([{"forward_primer": None, "reverse_primer": "ITS4"}]) == []
     )
-    assert regions == []
 
     # Test Case 10: Using a real "Other" entry from the JSON (if it exists)
-    regions = SequencingUpload.get_regions("Other", "Other")
-    assert regions == ["Other"]
+    assert regions_for(
+        [{"forward_primer": "Other", "reverse_primer": "Other"}]
+    ) == ["Other"]
+
+    # Test Case 11: No process_id given
+    assert SequencingUpload.get_regions() == []
+
+    # Test Case 12: 3+ regions (the actual bug being fixed)
+    assert regions_for(
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+            {"forward_primer": "LROR", "reverse_primer": "LR5"},
+        ]
+    ) == ["ITS2", "SSU", "LSU"]
+
+
+def test_update_regions_locks_region_with_sequencer_ids(
+    db_session, mocker, app
+):
+    """
+    Once a region has at least one sequencer ID recorded, its primer
+    pair is locked: update_regions() must reject removing it or
+    changing its primer pair, while other (unlocked) regions stay
+    freely editable.
+    """
+    sequencing_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app
+    )
+
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ],
+    )
+
+    sample = SequencingSamplesTable(
+        sequencingUploadId=sequencing_upload_id, SampleID="Sample1"
+    )
+    db_session.add(sample)
+    db_session.commit()
+
+    SequencingSequencerId.create(sample.id, "SEQ1", "SSU", None, None)
+
+    # Removing the now-locked SSU region is rejected.
+    with pytest.raises(ValueError):
+        SequencingUpload.update_regions(
+            sequencing_upload_id,
+            [{"forward_primer": "ITS3", "reverse_primer": "ITS4"}],
+        )
+
+    # Changing its primer pair (even to another pair resolving to the
+    # same region) is rejected too.
+    with pytest.raises(ValueError):
+        SequencingUpload.update_regions(
+            sequencing_upload_id,
+            [
+                {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+                {"forward_primer": "AML1", "reverse_primer": "AML2"},
+            ],
+        )
+
+    # The unlocked ITS2 region can still be freely replaced...
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "ITS9mun", "reverse_primer": "ITS4ngsUni"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ],
+    )
+    assert SequencingUpload.get_regions(sequencing_upload_id) == [
+        "Full_ITS",
+        "SSU",
+    ]
+
+    # ...and a new region can be added alongside the locked one.
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+            {"forward_primer": "FRE-F", "reverse_primer": "FRE-R"},
+        ],
+    )
+    assert SequencingUpload.get_regions(sequencing_upload_id) == [
+        "SSU",
+        "SSUFre",
+    ]
+
+
+def test_delete_file_records_for_upload(db_session, mocker, app):
+    """
+    delete_file_records_for_upload() removes only the
+    sequencing_files_uploaded rows for the given upload -- it doesn't
+    touch local disk or the bucket, and leaves other uploads' records
+    alone.
+    """
+    sequencing_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app
+    )
+    other_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app, latest_metadata_filename="other.csv"
+    )
+
+    sample = SequencingSamplesTable(
+        sequencingUploadId=sequencing_upload_id, SampleID="Sample1"
+    )
+    other_sample = SequencingSamplesTable(
+        sequencingUploadId=other_upload_id, SampleID="Sample2"
+    )
+    db_session.add_all([sample, other_sample])
+    db_session.commit()
+
+    sequencer_id, _ = SequencingSequencerId.create(
+        sample.id, "SEQ1", "SSU", None, None
+    )
+    other_sequencer_id, _ = SequencingSequencerId.create(
+        other_sample.id, "SEQ2", "SSU", None, None
+    )
+
+    file_1 = SequencingFilesUploadedTable(
+        sequencerId=sequencer_id, new_name="SEQ1_R1.fastq.gz"
+    )
+    file_2 = SequencingFilesUploadedTable(
+        sequencerId=sequencer_id, new_name="SEQ1_R2.fastq.gz"
+    )
+    other_file = SequencingFilesUploadedTable(
+        sequencerId=other_sequencer_id, new_name="SEQ2_R1.fastq.gz"
+    )
+    db_session.add_all([file_1, file_2, other_file])
+    db_session.flush()
+    file_1_id, file_2_id, other_file_id = (
+        file_1.id,
+        file_2.id,
+        other_file.id,
+    )
+    db_session.commit()
+
+    deleted_count = SequencingUpload.delete_file_records_for_upload(
+        sequencing_upload_id
+    )
+    assert deleted_count == 2
+
+    remaining = (
+        db_session.query(SequencingFilesUploadedTable.id)
+        .filter(
+            SequencingFilesUploadedTable.id.in_(
+                [file_1_id, file_2_id, other_file_id]
+            )
+        )
+        .all()
+    )
+    assert [r.id for r in remaining] == [other_file_id]
 
 
 # Test function for SequencingUpload.get_samples
@@ -395,10 +607,7 @@ def test_get_samples(db_session, mocker, app):
             files_uploading_confirmed=True,
             share_url=None,
             share_sync_completed=False,
-            region_1_forward_primer="ITS3",  # Explicitly set primers
-            region_1_reverse_primer="ITS4",
-            region_2_forward_primer="0",
-            region_2_reverse_primer="0",
+            regions='[{"forward_primer": "ITS3", "reverse_primer": "ITS4"}]',
         )
     )
 

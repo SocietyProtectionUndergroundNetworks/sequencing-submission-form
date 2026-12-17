@@ -10,7 +10,10 @@ from models.db_model import (
     SequencingUploadsTable,
 )
 from models.sequencing_upload import SequencingUpload
-from tests.test_helpers import _create_dummy_user_and_bucket_dependencies
+from tests.test_helpers import (
+    _create_dummy_user_and_bucket_dependencies,
+    _create_dummy_sequencing_upload,
+)
 from helpers.dbm import session_scope
 
 
@@ -81,10 +84,12 @@ def test_upload_process_common_fields_creation(
             "using_scripps": "no",
             "other_field": "some_value",
             "process_id": "",
-            "region_1_forward_primer": "ITS3",
-            "region_1_reverse_primer": "ITS4",
-            "region_2_forward_primer": "WANDA",
-            "region_2_reverse_primer": "AML2",
+            "regions": json.dumps(
+                [
+                    {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+                    {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+                ]
+            ),
             "Sequencing_platform": "Illumina NextSeq",
         },
         follow_redirects=True,
@@ -411,3 +416,43 @@ def test_upload_process_common_fields_creation(
     # Safety check (optional but recommended in tests)
     if os.path.exists(full_path) and os.path.isdir(full_path):
         shutil.rmtree(full_path)
+
+
+def test_metadata_form_renders_with_multiple_regions(
+    client, db_session, mocker, app
+):
+    """
+    GET /metadata_form must render both for a brand new upload (no
+    process_id, no declared regions yet) and for an existing upload
+    declaring more than two regions -- the historical hard cap this
+    whole feature removes.
+    """
+    sequencing_upload_id, test_user, _, _ = _create_dummy_sequencing_upload(
+        db_session,
+        mocker,
+        app,
+        using_scripps="no",
+        regions=json.dumps(
+            [
+                {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+                {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+                {"forward_primer": "LROR", "reverse_primer": "LR5"},
+            ]
+        ),
+    )
+
+    with client.session_transaction() as sess:
+        sess["_user_id"] = test_user
+
+    # New-upload page (no process_id yet) must render without error.
+    response = client.get("/metadata_form")
+    assert response.status_code == 200
+
+    # Existing upload with 3 declared regions.
+    response = client.get(f"/metadata_form?process_id={sequencing_upload_id}")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert html.count("region-block") >= 3
+    assert "ITS2" in html
+    assert "SSU" in html
+    assert "LSU" in html

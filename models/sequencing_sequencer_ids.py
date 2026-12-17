@@ -154,12 +154,7 @@ class SequencingSequencerId:
                 result = 0
                 messages.append("No sample data found for this upload")
 
-            regions = SequencingUpload.get_regions(
-                process_data["region_1_forward_primer"],
-                process_data["region_1_reverse_primer"],
-                process_data["region_2_forward_primer"],
-                process_data["region_2_reverse_primer"],
-            )
+            regions = SequencingUpload.get_regions(process_id)
             for index, row in df.iterrows():
                 if row["Region"] not in regions:
                     result = 0

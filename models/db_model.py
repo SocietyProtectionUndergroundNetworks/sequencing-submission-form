@@ -107,6 +107,10 @@ class SequencingUploadsTable(Base):
     Sequencing_facility = Column(String(255), nullable=True)
     Expedition_lead = Column(String(255), nullable=True)
     Collaborators = Column(String(255), nullable=True)
+    # Deprecated: superseded by SequencingUploadRegionsTable, which allows
+    # any number of regions instead of a hardcoded two. Left in place (and
+    # unused by app code) until migration 6502174cd393 is run against
+    # production to drop them.
     region_1 = Column(String(255), nullable=True)
     region_1_forward_primer = Column(String(255), nullable=True)
     region_1_reverse_primer = Column(String(255), nullable=True)
@@ -115,6 +119,8 @@ class SequencingUploadsTable(Base):
     region_2_reverse_primer = Column(String(255), nullable=True)
     Extraction_method = Column(String(255), nullable=True)
     Multiple_sequencing_runs = Column(String(255), nullable=True)
+    # Deprecated: see region_1/region_2 note above. Replaced by
+    # len(SequencingUpload.get_regions(...)).
     Sequencing_regions_number = Column(Integer, nullable=True)
     metadata_upload_confirmed = Column(Boolean, default=False)
     DNA_conc_instrument = Column(String(255), nullable=True)
@@ -128,6 +134,40 @@ class SequencingUploadsTable(Base):
     collaboration_type = Column(String(255), nullable=True)
     community_contact_info = Column(String(255), nullable=True)
     exclude_from_global_mapping = Column(Boolean, default=False)
+
+    sequencing_upload_regions = relationship(
+        "SequencingUploadRegionsTable",
+        order_by="SequencingUploadRegionsTable.position",
+        cascade="all, delete-orphan",
+    )
+
+
+class SequencingUploadRegionsTable(Base):
+    __tablename__ = "sequencing_upload_regions"
+    id = Column(Integer, primary_key=True)
+    sequencingUploadId = Column(
+        Integer, ForeignKey("sequencing_uploads.id", ondelete="CASCADE")
+    )
+    # 1-based declared order, i.e. the order the user added these
+    # regions in on the upload form.
+    position = Column(Integer, nullable=False)
+    # Resolved via SequencingUpload.get_region(forward_primer,
+    # reverse_primer); may be "Other" when no primer pair was declared.
+    region = Column(String(255), nullable=True)
+    # Primer NAMES (not sequences) -- keys into primer_set_regions.json,
+    # e.g. "WANDA"/"AML2". The actual sequences are looked up from there
+    # when needed (see helpers.metadata_check.get_sequences_based_on_primers).
+    forward_primer = Column(String(255), nullable=True)
+    reverse_primer = Column(String(255), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_upload_position",
+            "sequencingUploadId",
+            "position",
+            unique=True,
+        ),
+    )
 
 
 class SequencingAnalysisTable(Base):

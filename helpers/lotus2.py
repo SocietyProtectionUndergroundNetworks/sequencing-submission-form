@@ -486,16 +486,6 @@ def generate_lotus2_report(
         )
     analysis_type = SequencingAnalysisType.get(analysis_type_id)
 
-    # Sequencing platform used for this upload (meta projects combine
-    # multiple uploads, so there is no single platform to key off of).
-    sequencing_platform = None
-    if not is_meta:
-        from models.sequencing_upload import SequencingUpload
-
-        upload_data = SequencingUpload.get(process_id)
-        if upload_data:
-            sequencing_platform = upload_data.get("Sequencing_platform")
-
     # Initial DB updates
     SequencingAnalysis.update_field(
         analysis_id, "lotus2_started_at", datetime.utcnow()
@@ -651,20 +641,9 @@ def generate_lotus2_report(
                 input_dir, "mapping_files", f"{region}_Mapping.txt"
             )
 
-            # Select SDM file. An explicit choice from the admin dropdown
-            # always wins; "" (the default "Auto" option) falls through to
-            # the platform-based pick below.
-            sdm_map = {
-                "sdm_miSeq_ITS": "/lotus2_files/sdm_miSeq_ITS.txt",
-                "sdm_miSeq_ITS_200": "/lotus2_files/sdm_miSeq_ITS_200.txt",
-                "sdm_miSeq_ITS_forward": "/lotus2_files/sdm_miSeq_ITS_forward.txt",
-            }
-            if parameters.get("sdmopt") in sdm_map:
-                sdmopt = sdm_map[parameters["sdmopt"]]
-            elif (sequencing_platform or "").strip() == "Illumina NextSeq":
-                sdmopt = "/lotus2_files/sdm_NextSeq2000_ITS_Spun.txt"
-            else:
-                sdmopt = "/lotus2_files/sdm_miSeq_ITS.txt"
+            # One sdm options file for all short-read ITS runs, whatever
+            # the sequencing platform (retired files: old_sdm_files/).
+            sdmopt = "/lotus2_files/sdm_Illumina_ITS_Spun.txt"
 
             # refDB / tax4refDB selection
             if analysis_type.name in ["ITS1", "ITS2"]:
@@ -710,31 +689,34 @@ def generate_lotus2_report(
             return run_lotus_command(cmd, server_size)
 
         # ------------------------------
-        #            REGION = SSU
+        #     REGION = SSU / SSUFre
         # ------------------------------
-        if region == "SSU":
+        # SSUFre is the FRE-F/FRE-R primer pair -- a different primer set
+        # for the same underlying SSU rRNA (AMF) marker as WANDA/AML2 and
+        # friends, tracked under its own region/mapping file/output folder
+        # so the two don't collide, but otherwise run through the exact
+        # same lotus3 parameters as "SSU" (same refDB, sdmopt, clustering
+        # options, and amplicon_type).
+        if region in ["SSU", "SSUFre"]:
             parameters = parameters | analysis_type.parameters
             clustering = parameters["clustering"]
             server_size = "cpx62"
 
             mapping_file = os.path.join(
-                input_dir, "mapping_files", "SSU_Mapping.txt"
+                input_dir, "mapping_files", f"{region}_Mapping.txt"
             )
 
-            # Same "Auto" vs. explicit-override logic as the ITS branch above.
-            sdm_map = {
-                "sdm_miSeq2_SSU_Spun": "/lotus2_files/sdm_miSeq2_SSU_Spun.txt",
-                "sdm_miSeq2_250": "/lotus2_files/sdm_miSeq2_250.txt",
-            }
-            if parameters.get("sdmopt") in sdm_map:
-                sdmopt = sdm_map[parameters["sdmopt"]]
-            elif (sequencing_platform or "").strip() == "Illumina NextSeq":
-                sdmopt = "/lotus2_files/sdm_NextSeq2000_SSU_Spun.txt"
-            else:
-                sdmopt = "/lotus2_files/sdm_miSeq2_SSU_Spun.txt"
+            # One sdm options file for all SSU/SSUFre runs, whatever the
+            # sequencing platform (retired files: old_sdm_files/).
+            sdmopt = "/lotus2_files/sdm_Illumina_SSU_Spun.txt"
 
             # Select DBs
-            if analysis_type.name in ["SSU_dada2", "SSU_vsearch"]:
+            if analysis_type.name in [
+                "SSU_dada2",
+                "SSU_vsearch",
+                "SSUFre_dada2",
+                "SSUFre_vsearch",
+            ]:
                 # Reduced SILVA
                 refDB = (
                     "/lotus2_files/vt_types_fasta_from_05-06-2019.qiime.fasta,"
@@ -745,7 +727,7 @@ def generate_lotus2_report(
                     "/lotus2_files/SLV_138.1_SSU_NO_AMF.tax"
                 )
 
-            elif analysis_type.name == "SSU_eukaryome":
+            elif analysis_type.name in ["SSU_eukaryome", "SSUFre_eukaryome"]:
                 refDB = "/lotus2_files/mothur_EUK_SSU_v1.9.3.fasta"
                 tax4refDB = "/lotus2_files/mothur_EUK_SSU_v1.9.3_lotus.tax"
                 server_size = "ccx43"
@@ -764,7 +746,11 @@ def generate_lotus2_report(
                 "-tax4refDB",
                 tax4refDB,
                 "-amplicon_type",
-                region,
+                # Always "SSU" here (not `region`) -- SSUFre is the same
+                # amplicon/marker as far as lotus3 is concerned, just
+                # tracked separately on our side for a different primer
+                # pair.
+                "SSU",
                 "-LCA_idthresh",
                 "97,95,93,91,88,78,0",
                 "-tax_group",

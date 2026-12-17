@@ -27,30 +27,6 @@
     "check_function": "check_collaborators",
     "required": "True"
   },
-  "region_1_forward_primer": {
-    "label": "Region 1 forward primer",
-    "lookup_file": "primers.json",
-    "help_tip": "For region one: which forward primer did you use?",
-    "required": "IfNotScripps"
-  },
-  "region_1_reverse_primer": {
-    "label": "Region 1 reverse primer",
-    "lookup_file": "primers.json",
-    "help_tip": "For region one: which reverse primer did you use?",
-    "required": "IfNotScripps"
-  },
-  "region_2_forward_primer": {
-    "label": "Region 2 forward primer",
-    "lookup_file": "primers.json",
-    "help_tip": "For region two: which forward primer did you use?",
-    "required": "OptionalIfNotScripps"
-  },
-  "region_2_reverse_primer": {
-    "label": "Region 2 reverse primer",
-    "lookup_file": "primers.json",
-    "help_tip": "For region two: which reverse primer did you use?",
-    "required": "OptionalIfNotScripps"
-  },  
   "Extraction_method": {
     "label": "Extraction method",
     "lookup_file": "extraction_method.json",

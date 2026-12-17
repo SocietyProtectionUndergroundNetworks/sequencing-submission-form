@@ -64,7 +64,7 @@
         {
           "flag": "-sdmopt",
           "value": "see “sdm options files” section below",
-          "what_it_does": "Which sdm options file (quality filtering / primer matching rules) is used for this run. Chosen automatically from the upload's Sequencing_platform, or can be overridden by an admin at report-generation time.",
+          "what_it_does": "Which sdm options file (quality filtering / primer matching rules) is used for this run. Always sdm_Illumina_ITS_Spun.txt, whatever the sequencing platform.",
           "why_we_chose_it": null
         }
       ]
@@ -152,7 +152,7 @@
         {
           "flag": "-sdmopt",
           "value": "see “sdm options files” section below",
-          "what_it_does": "Same mechanism as the ITS group above (auto-selected by Sequencing_platform, admin-overridable).",
+          "what_it_does": "Which sdm options file is used for this run. Always sdm_Illumina_SSU_Spun.txt, whatever the sequencing platform.",
           "why_we_chose_it": null
         },
         {
@@ -240,7 +240,7 @@
         {
           "flag": "-sdmopt",
           "value": "sdm_PacBio_ITS.txt or sdm_PacBio_ITS_3000.txt depending on analysis type (see below)",
-          "what_it_does": "Chosen automatically from whether this is the plain ITS or the LSU-extended variant — not platform- or admin-selectable like the Illumina groups.",
+          "what_it_does": "Chosen automatically from whether this is the plain ITS or the LSU-extended variant.",
           "why_we_chose_it": null
         }
       ]
@@ -268,52 +268,17 @@
   ],
   "sdm_files": [
     {
-      "filename": "sdm_miSeq_ITS.txt",
+      "filename": "sdm_Illumina_ITS_Spun.txt",
       "region_group": "ITS1 / ITS2",
-      "used_for": "Default ITS1/ITS2 sdm options — auto-selected whenever Sequencing_platform is not “Illumina NextSeq” and no admin override is chosen.",
-      "what_it_does": "Requires a minimum post-trim length of 110bp and average quality 27; rejects reads where either the forward or reverse primer can't be matched; checks for swapped/mixed read pairs and reverse-complemented reads. No fixed-length truncation.",
-      "why_we_chose_it": "Minimum length of 110bp accommodates short ITS amplicons."
-    },
-    {
-      "filename": "sdm_miSeq_ITS_200.txt",
-      "region_group": "ITS1 / ITS2",
-      "used_for": "Admin override only (not auto-selected by the app for any platform).",
-      "what_it_does": "Lowers the minimum post-trim length to 80bp, forces all reads to be truncated to 200bp, and — unlike the default file — accepts reads even when the forward and/or reverse primer can't be matched, and skips the mixed-pair/reverse-read checks.",
-      "why_we_chose_it": "DELETE: what run/amplicon-length scenario this file is meant for (filename suggests a shorter read or shorter amplicon than the default)."
-    },
-    {
-      "filename": "sdm_miSeq_ITS_forward.txt",
-      "region_group": "ITS1 / ITS2",
-      "used_for": "Admin override only (not auto-selected by the app for any platform).",
-      "what_it_does": "Lowers the minimum post-trim length to 90bp and minimum average quality to 25; still requires the forward primer to be matched, but — unlike the default file — accepts reads where the reverse primer can't be matched.",
-      "why_we_chose_it": "DELETE: presumably for forward-read-only / single-direction data, to confirm."
-    },
-    {
-      "filename": "sdm_NextSeq2000_ITS_Spun.txt",
-      "region_group": "ITS1 / ITS2",
-      "used_for": "Auto-selected for ITS1/ITS2 whenever the upload's Sequencing_platform is “Illumina NextSeq”.",
-      "what_it_does": "Same minimum length/quality as the default MiSeq file, but allows a much larger accumulated-error budget (2 vs 0.75), tolerates 1 primer mismatch (vs 0), and trims (rather than outright rejecting) homopolymer runs longer than 12nt. Its lenient/mid-quality pass also accepts reads missing the reverse primer, where the default file's lenient pass does not.",
+      "used_for": "All ITS1/ITS2 runs (ITS1, ITS2 and their Eukaryome variants), whatever the sequencing platform. Named sdm_NextSeq2000_ITS_Spun.txt until 2026-12-09, when it was only used for NextSeq.",
+      "what_it_does": "Minimum length 110bp after trimming and minimum average quality 27 (20 for mid-quality reads); maximum accumulated error 2; up to 1 primer mismatch; homopolymer runs longer than 12nt are trimmed. High-quality reads must have both primers; reads missing a primer are kept as mid-quality. Checks for swapped/mixed read pairs and reverse-complemented reads. No fixed-length truncation.",
       "why_we_chose_it": "Allows one primer mismatch, a maximum accumulated error of 2. Reads missing a primer are demoted to mid-quality rather than failed, and can be matched against seed sequences. Parameters have been tested against SPUN data."
     },
     {
-      "filename": "sdm_miSeq2_SSU_Spun.txt",
+      "filename": "sdm_Illumina_SSU_Spun.txt",
       "region_group": "SSU",
-      "used_for": "Default SSU sdm options — auto-selected whenever Sequencing_platform is not “Illumina NextSeq” and no admin override is chosen.",
-      "what_it_does": "Requires a minimum post-trim length of 170bp (longer than the ITS default, matching the SSU amplicon), trims the first 5nt of every read, allows a larger accumulated-error budget (3.75) than the ITS default, and only requires the forward primer to be matched (accepts reads missing the reverse primer).",
-      "why_we_chose_it": "DELETE"
-    },
-    {
-      "filename": "sdm_miSeq2_250.txt",
-      "region_group": "SSU",
-      "used_for": "Admin override only (not auto-selected by the app for any platform).",
-      "what_it_does": "Intended to force-truncate reads to 250bp (the rest of the settings match the default SSU file, except this file requires both primers to be matched rather than just the forward one). ",
-      "why_we_chose_it": "DELETE"
-    },
-    {
-      "filename": "sdm_NextSeq2000_SSU_Spun.txt",
-      "region_group": "SSU",
-      "used_for": "Auto-selected for SSU whenever the upload's Sequencing_platform is “Illumina NextSeq”.",
-      "what_it_does": "Lower accumulated-error budget than the default SSU file (2 vs 3.75) but tolerates 2 primer mismatches (vs 0), requires both primers to be matched on the strict pass but not on the lenient pass, and trims homopolymer runs longer than 12nt (same as the NextSeq ITS file).",
+      "used_for": "All SSU runs (SSU_dada2, SSU_vsearch and SSU_eukaryome), whatever the sequencing platform. Named sdm_NextSeq2000_SSU_Spun.txt until 2026-12-09, when it was only used for NextSeq.",
+      "what_it_does": "Same as sdm_Illumina_ITS_Spun.txt except: minimum length 170bp after trimming (to match the longer SSU amplicon), the first 5nt of every read are trimmed, and up to 2 primer mismatches are allowed.",
       "why_we_chose_it": "Allows two primer mismatches because AML2's terminal base is not fixed in the template, and allows a maximum accumulated error of 2. Primer-less reads are not used to seed ASVs or OTUs, but they count toward abundance. Parameters have been tested against SPUN data."
     },
     {
