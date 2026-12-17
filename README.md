@@ -72,6 +72,17 @@ Using the script we ended up with the following files:
 - UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta
 - UNITE_v10_sh_general_release_dynamic_all_19.02.2025.tax
 
+##### After 12-2026:
+We switched to the UNITE v10.2 release, using the same download/separation process as above.
+
+Path to get it:
+ https://unite.ut.ee/repository.php  -> General FASTA release -> 10.2 -> 2026-11-20 -> All eukaryotes -> the one that specifies "Includes singletons set as RefS (in dynamic files)."
+https://doi.org/10.15156/BIO/3671843
+
+Using the script we ended up with the following files:
+- UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta
+- UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.tax
+
 
 #### SILVA database
 For SSU_dada2 analysis we use a reduced SILVA database, without glomeromycetes sequences in it. 
@@ -101,6 +112,22 @@ For the taxonomy we used the corresponding `.tax` files shipped with the above a
 The resulting lotus2-compatible files we used are called:
 - mothur_EUK_SSU_v1.9.3_lotus.tax
 - mothur_EUK_ITS_v1.9.3_lotus.tax
+and we also need to put those in the lotus2_files folder.
+
+##### After 12-2026:
+We switched to the EUKARYOME v2.1 release ( https://sisu.ut.ee/eukaryome/ -> Mothur -> General_EUK_SSU_v2.1 / General_EUK_ITS_v2.1 ), downloading the mothur-formatted `.zip` files (each containing a `.fasta` and a `.tax` file).
+
+The db files are :
+- mothur_EUK_SSU_v2.1.fasta
+- mothur_EUK_ITS_v2.1.fasta
+
+The `.tax` files shipped in these zips still don't carry the lotus2-required `k__/p__/c__/o__/f__/g__/s__` rank prefixes, so we applied the script [scripts/add_eukaryome_tax_prefixes.py](scripts/add_eukaryome_tax_prefixes.py) to add them:
+
+`python add_eukaryome_tax_prefixes.py <input_tax_file> <output_tax_file>`
+
+The resulting lotus2-compatible files we used are called:
+- mothur_EUK_SSU_v2.1_lotus.tax
+- mothur_EUK_ITS_v2.1_lotus.tax
 and we also need to put those in the lotus2_files folder.
 
 #### Resolve ecoregions GeoPackage

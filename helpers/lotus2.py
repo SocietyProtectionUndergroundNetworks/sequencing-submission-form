@@ -650,8 +650,8 @@ def generate_lotus2_report(
                 refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta"
                 tax4refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.tax"
             else:  # eukaryome
-                refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4.fasta"
-                tax4refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4_lotus.tax"
+                refDB = "/lotus2_files/mothur_EUK_ITS_v2.1.fasta"
+                tax4refDB = "/lotus2_files/mothur_EUK_ITS_v2.1_lotus.tax"
                 server_size = "ccx43"
 
             cmd = [
@@ -728,8 +728,8 @@ def generate_lotus2_report(
                 )
 
             elif analysis_type.name in ["SSU_eukaryome", "SSUFre_eukaryome"]:
-                refDB = "/lotus2_files/mothur_EUK_SSU_v1.9.3.fasta"
-                tax4refDB = "/lotus2_files/mothur_EUK_SSU_v1.9.3_lotus.tax"
+                refDB = "/lotus2_files/mothur_EUK_SSU_v2.1.fasta"
+                tax4refDB = "/lotus2_files/mothur_EUK_SSU_v2.1_lotus.tax"
                 server_size = "ccx43"
 
             cmd = [
@@ -798,8 +798,8 @@ def generate_lotus2_report(
                     refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta"
                     tax4refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.tax"
                 else:
-                    refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4.fasta"
-                    tax4refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4_lotus.tax"
+                    refDB = "/lotus2_files/mothur_EUK_ITS_v2.1.fasta"
+                    tax4refDB = "/lotus2_files/mothur_EUK_ITS_v2.1_lotus.tax"
                 cmd = [
                     "lotus3",
                     debug_flag,
