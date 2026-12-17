@@ -31,6 +31,7 @@
           <th scope="col">Files size local</th>
           <th scope="col">Check bucket</th>
           <th scope="col">Delete local files</th>
+          <th scope="col">Delete file records</th>
           <th scope="col">Download files from bucket</th>
         </tr>
       </thead>
@@ -91,8 +92,19 @@
                 </div>
               </td>
               <td>
+                <button
+                  class="btn btn-warning btn-sm delete-file-records-btn"
+                  data-process-id="{{ upload.id }}"
+                >
+                  DELETE FILE RECORDS
+                </button>
+                <div id="delete-records-status-{{ upload.id }}" class="mt-2">
+                  {# Result of delete operation will be displayed here #}
+                </div>
+              </td>
+              <td>
                 <a href="/download_process_files_from_bucket?process_id={{ upload.id }}" target="_blank" class="btn btn-primary">DOWNLOAD</a>
-              </td>         
+              </td>
           </tr>
         {% endfor %}
       </tbody>
@@ -226,6 +238,41 @@
       $(document).on('click', '.delete-local-files-btn', function() {
         var processId = $(this).data('process-id');
         deleteLocalFiles(processId);
+      });
+
+      function deleteFileRecords(processId) {
+        var deleteButton = $('.delete-file-records-btn[data-process-id="' + processId + '"]');
+        var statusDiv = $('#delete-records-status-' + processId);
+
+        if (!confirm('Are you sure you want to delete the file records from the database for process ID ' + processId + '? This does NOT delete the files from local disk or from the bucket.')) {
+            return;
+        }
+
+        deleteButton.prop('disabled', true).text('Deleting...');
+        statusDiv.html('<i class="fas fa-spinner fa-spin"></i> Deleting...');
+
+        $.ajax({
+          url: "{{ url_for('projects.delete_file_records') }}",
+          type: 'POST',
+          data: { process_id: processId },
+          success: function(response) {
+            statusDiv.html('<span class="badge bg-warning text-dark">' + response.message + '</span>');
+          },
+          error: function(xhr, status, error) {
+            console.error("Error deleting file records:", error);
+            var errorMsg = xhr.responseJSON ? xhr.responseJSON.error : "Error during deletion";
+            statusDiv.html('<span class="badge bg-danger">' + errorMsg + '</span>');
+          },
+          complete: function() {
+            deleteButton.prop('disabled', false).text('DELETE FILE RECORDS');
+          }
+        });
+      }
+
+      // Event listener for the "DELETE FILE RECORDS" button
+      $(document).on('click', '.delete-file-records-btn', function() {
+        var processId = $(this).data('process-id');
+        deleteFileRecords(processId);
       });
 
     });

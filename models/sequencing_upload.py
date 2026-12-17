@@ -890,6 +890,40 @@ class SequencingUpload:
             ).delete(synchronize_session=False)
 
     @classmethod
+    def delete_file_records_for_upload(cls, upload_id: int):
+        """
+        Deletes the sequencing_files_uploaded DB records for this
+        upload. Does not touch local disk or the cloud bucket -- meant
+        to be used alongside "Delete local files" (which removes the
+        on-disk files but leaves these records behind) to also clear
+        out the now-stale DB records.
+
+        Returns the number of records deleted.
+        """
+        with session_scope() as session:
+            file_ids_subquery = (
+                session.query(SequencingFilesUploadedTable.id)
+                .join(
+                    SequencingSequencerIDsTable,
+                    SequencingFilesUploadedTable.sequencerId
+                    == SequencingSequencerIDsTable.id,
+                )
+                .join(
+                    SequencingSamplesTable,
+                    SequencingSequencerIDsTable.sequencingSampleId
+                    == SequencingSamplesTable.id,
+                )
+                .filter(SequencingSamplesTable.sequencingUploadId == upload_id)
+                .subquery()
+            )
+
+            return (
+                session.query(SequencingFilesUploadedTable)
+                .filter(SequencingFilesUploadedTable.id.in_(file_ids_subquery))
+                .delete(synchronize_session=False)
+            )
+
+    @classmethod
     def prepend_run_name_to_sequencer_ids(self, upload_id: int):
         """
         For every sequencer ID row belonging to this upload, prepends the

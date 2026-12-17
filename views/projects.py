@@ -368,6 +368,34 @@ def delete_local_project_files():
 
 
 @projects_bp.route(
+    "/delete_file_records",
+    methods=["POST"],
+    endpoint="delete_file_records",
+)
+@login_required
+@admin_required
+@approved_required
+def delete_file_records():
+    process_id = request.args.get("process_id")
+    if not process_id:
+        return jsonify({"error": "Missing process_id"}), 400
+
+    deleted_count = SequencingUpload.delete_file_records_for_upload(process_id)
+    return (
+        jsonify(
+            {
+                "message": (
+                    f"Deleted {deleted_count} file record(s) from the "
+                    "database. These files were NOT deleted from local "
+                    "disk or from the cloud bucket."
+                )
+            }
+        ),
+        200,
+    )
+
+
+@projects_bp.route(
     "/download_process_files_from_bucket",
     methods=["GET"],
     endpoint="download_process_files_from_bucket",

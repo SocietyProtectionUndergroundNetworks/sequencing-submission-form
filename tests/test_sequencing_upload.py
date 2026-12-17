@@ -16,6 +16,7 @@ from models.db_model import (
     SequencingAnalysisTypesTable,
     SequencingSamplesTable,
     SequencingAnalysisTable,
+    SequencingFilesUploadedTable,
     OTU,
 )
 from models.sequencing_upload import SequencingUpload
@@ -512,6 +513,71 @@ def test_update_regions_locks_region_with_sequencer_ids(
         "SSU",
         "SSUFre",
     ]
+
+
+def test_delete_file_records_for_upload(db_session, mocker, app):
+    """
+    delete_file_records_for_upload() removes only the
+    sequencing_files_uploaded rows for the given upload -- it doesn't
+    touch local disk or the bucket, and leaves other uploads' records
+    alone.
+    """
+    sequencing_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app
+    )
+    other_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app, latest_metadata_filename="other.csv"
+    )
+
+    sample = SequencingSamplesTable(
+        sequencingUploadId=sequencing_upload_id, SampleID="Sample1"
+    )
+    other_sample = SequencingSamplesTable(
+        sequencingUploadId=other_upload_id, SampleID="Sample2"
+    )
+    db_session.add_all([sample, other_sample])
+    db_session.commit()
+
+    sequencer_id, _ = SequencingSequencerId.create(
+        sample.id, "SEQ1", "SSU", None, None
+    )
+    other_sequencer_id, _ = SequencingSequencerId.create(
+        other_sample.id, "SEQ2", "SSU", None, None
+    )
+
+    file_1 = SequencingFilesUploadedTable(
+        sequencerId=sequencer_id, new_name="SEQ1_R1.fastq.gz"
+    )
+    file_2 = SequencingFilesUploadedTable(
+        sequencerId=sequencer_id, new_name="SEQ1_R2.fastq.gz"
+    )
+    other_file = SequencingFilesUploadedTable(
+        sequencerId=other_sequencer_id, new_name="SEQ2_R1.fastq.gz"
+    )
+    db_session.add_all([file_1, file_2, other_file])
+    db_session.flush()
+    file_1_id, file_2_id, other_file_id = (
+        file_1.id,
+        file_2.id,
+        other_file.id,
+    )
+    db_session.commit()
+
+    deleted_count = SequencingUpload.delete_file_records_for_upload(
+        sequencing_upload_id
+    )
+    assert deleted_count == 2
+
+    remaining = (
+        db_session.query(SequencingFilesUploadedTable.id)
+        .filter(
+            SequencingFilesUploadedTable.id.in_(
+                [file_1_id, file_2_id, other_file_id]
+            )
+        )
+        .all()
+    )
+    assert [r.id for r in remaining] == [other_file_id]
 
 
 # Test function for SequencingUpload.get_samples
