@@ -19,6 +19,7 @@ from models.db_model import (
     OTU,
 )
 from models.sequencing_upload import SequencingUpload
+from models.sequencing_sequencer_ids import SequencingSequencerId
 
 
 # The test function for SequencingUpload.create
@@ -437,6 +438,80 @@ def test_get_regions(db_session, mocker, app):
             {"forward_primer": "LROR", "reverse_primer": "LR5"},
         ]
     ) == ["ITS2", "SSU", "LSU"]
+
+
+def test_update_regions_locks_region_with_sequencer_ids(
+    db_session, mocker, app
+):
+    """
+    Once a region has at least one sequencer ID recorded, its primer
+    pair is locked: update_regions() must reject removing it or
+    changing its primer pair, while other (unlocked) regions stay
+    freely editable.
+    """
+    sequencing_upload_id, _, _, _ = _create_dummy_sequencing_upload(
+        db_session, mocker, app
+    )
+
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ],
+    )
+
+    sample = SequencingSamplesTable(
+        sequencingUploadId=sequencing_upload_id, SampleID="Sample1"
+    )
+    db_session.add(sample)
+    db_session.commit()
+
+    SequencingSequencerId.create(sample.id, "SEQ1", "SSU", None, None)
+
+    # Removing the now-locked SSU region is rejected.
+    with pytest.raises(ValueError):
+        SequencingUpload.update_regions(
+            sequencing_upload_id,
+            [{"forward_primer": "ITS3", "reverse_primer": "ITS4"}],
+        )
+
+    # Changing its primer pair (even to another pair resolving to the
+    # same region) is rejected too.
+    with pytest.raises(ValueError):
+        SequencingUpload.update_regions(
+            sequencing_upload_id,
+            [
+                {"forward_primer": "ITS3", "reverse_primer": "ITS4"},
+                {"forward_primer": "AML1", "reverse_primer": "AML2"},
+            ],
+        )
+
+    # The unlocked ITS2 region can still be freely replaced...
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "ITS9mun", "reverse_primer": "ITS4ngsUni"},
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+        ],
+    )
+    assert SequencingUpload.get_regions(sequencing_upload_id) == [
+        "Full_ITS",
+        "SSU",
+    ]
+
+    # ...and a new region can be added alongside the locked one.
+    SequencingUpload.update_regions(
+        sequencing_upload_id,
+        [
+            {"forward_primer": "WANDA", "reverse_primer": "AML2"},
+            {"forward_primer": "FRE-F", "reverse_primer": "FRE-R"},
+        ],
+    )
+    assert SequencingUpload.get_regions(sequencing_upload_id) == [
+        "SSU",
+        "SSUFre",
+    ]
 
 
 # Test function for SequencingUpload.get_samples

@@ -251,9 +251,12 @@ def upload_process_common_fields():
             if "regions" in form_data:
                 import json
 
-                SequencingUpload.update_regions(
-                    process_id, json.loads(form_data["regions"] or "[]")
-                )
+                try:
+                    SequencingUpload.update_regions(
+                        process_id, json.loads(form_data["regions"] or "[]")
+                    )
+                except ValueError as e:
+                    return jsonify({"error": str(e)}), 400
 
             # Get the valid columns of the SequencingUploadsTable
             valid_fields = {

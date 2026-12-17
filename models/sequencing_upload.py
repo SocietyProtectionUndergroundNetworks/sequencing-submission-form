@@ -91,6 +91,11 @@ class SequencingUpload:
             region_primers = cls._get_region_primers(
                 session, filtered_dict["id"]
             )
+            locked_regions = cls._get_regions_with_sequencer_ids(
+                session, filtered_dict["id"]
+            )
+            for entry in region_primers:
+                entry["has_sequencer_ids"] = entry["region"] in locked_regions
             upload.region_primers = region_primers
             upload.regions = [
                 r["region"] for r in region_primers if r["region"]
@@ -479,6 +484,27 @@ class SequencingUpload:
         return primer_to_region.get(primer_set, None)
 
     @staticmethod
+    def _get_regions_with_sequencer_ids(session, upload_id):
+        """
+        Returns the set of declared region names that already have at
+        least one sequencer ID recorded for this upload. Primer pairs
+        resolving to these regions are locked against edit/removal --
+        see update_regions().
+        """
+        rows = (
+            session.query(SequencingSequencerIDsTable.Region)
+            .join(
+                SequencingSamplesTable,
+                SequencingSequencerIDsTable.sequencingSampleId
+                == SequencingSamplesTable.id,
+            )
+            .filter(SequencingSamplesTable.sequencingUploadId == upload_id)
+            .distinct()
+            .all()
+        )
+        return {row[0] for row in rows if row[0]}
+
+    @staticmethod
     def _get_region_primers(session, upload_id):
         """
         Returns the declared regions for an upload, in declared order, as
@@ -747,7 +773,35 @@ class SequencingUpload:
         Replaces all declared regions for an existing upload with
         regions_input (same shape as create()'s). Used when editing an
         upload's project-common-data step after initial creation.
+
+        Raises ValueError if regions_input would remove or change the
+        primer pair of a region that already has sequencer IDs recorded
+        for it -- once sequencer IDs exist for a primer pair, that pair
+        is locked and can only be left as-is.
         """
+        with session_scope() as session:
+            current_entries = cls._get_region_primers(session, process_id)
+            locked_regions = cls._get_regions_with_sequencer_ids(
+                session, process_id
+            )
+
+        if locked_regions:
+            new_pairs = {
+                (entry.get("forward_primer"), entry.get("reverse_primer"))
+                for entry in regions_input
+            }
+            for entry in current_entries:
+                if entry["region"] not in locked_regions:
+                    continue
+                pair = (entry["forward_primer"], entry["reverse_primer"])
+                if pair not in new_pairs:
+                    raise ValueError(
+                        "Cannot edit or remove the "
+                        f"{entry['forward_primer']}/{entry['reverse_primer']}"
+                        f" primer pair ({entry['region']}) -- sequencer IDs"
+                        " have already been recorded for it."
+                    )
+
         with session_scope() as session:
             session.query(SequencingUploadRegionsTable).filter_by(
                 sequencingUploadId=process_id

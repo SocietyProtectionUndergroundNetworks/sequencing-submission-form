@@ -139,20 +139,23 @@
               <small class="form-text" id="regions_locked_hint" style="display: none;">Scripps/QIB uploads always use these two fixed regions.</small>
               <div id="regions_container">
                 {% for entry in existing_region_entries %}
-                  <div class="region-block border rounded p-2 mb-2">
+                  <div class="region-block border rounded p-2 mb-2{% if entry.has_sequencer_ids %} region-locked{% endif %}" {% if entry.has_sequencer_ids %}data-locked="true"{% endif %}>
                     <div class="d-flex justify-content-between align-items-center mb-1">
                       <strong class="region-block-label">Region {{ loop.index }}</strong>
-                      <button type="button" class="btn btn-sm btn-outline-danger remove-region-btn" {% if existing_region_entries|length < 2 %}style="display:none;"{% endif %}>Remove</button>
+                      {% if entry.has_sequencer_ids %}
+                        <small class="text-muted locked-hint">Locked -- sequencer IDs already recorded</small>
+                      {% endif %}
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-region-btn" {% if entry.has_sequencer_ids or existing_region_entries|length < 2 %}style="display:none;"{% endif %}>Remove</button>
                     </div>
                     <label class="form-text mb-0">Forward primer</label>
-                    <select class="form-control forward-primer mb-1" data-field="forward_primer">
+                    <select class="form-control forward-primer mb-1" data-field="forward_primer" {% if entry.has_sequencer_ids %}disabled{% endif %}>
                       <option value="">------</option>
                       {% for fwd in forward_primers %}
                         <option value="{{ fwd }}" {% if entry.forward_primer == fwd %}selected{% endif %}>{{ fwd }}</option>
                       {% endfor %}
                     </select>
                     <label class="form-text mb-0">Reverse primer</label>
-                    <select class="form-control reverse-primer" data-field="reverse_primer">
+                    <select class="form-control reverse-primer" data-field="reverse_primer" {% if entry.has_sequencer_ids %}disabled{% endif %}>
                       <option value="">------</option>
                       {% if entry.forward_primer %}
                         {% for reverse in forward_to_reverse.get(entry.forward_primer, []) %}
@@ -1466,7 +1469,10 @@
 
   function renumberRegionBlocks() {
       var $blocks = $("#regions_container .region-block");
-      $blocks.find(".remove-region-btn").toggle($blocks.length > 1);
+      // Locked blocks (sequencer IDs already recorded) never show a
+      // remove button, regardless of how many blocks there are.
+      $blocks.not("[data-locked]").find(".remove-region-btn").toggle($blocks.length > 1);
+      $blocks.filter("[data-locked]").find(".remove-region-btn").hide();
       $blocks.each(function(index) {
           $(this).find(".region-block-label").text("Region " + (index + 1));
       });
@@ -1517,7 +1523,10 @@
           $("#regions_help_text").hide();
           $("#regions_locked_hint").show();
       } else {
-          $container.find(".forward-primer, .reverse-primer").prop("disabled", false);
+          // Leave locked blocks (sequencer IDs already recorded) disabled
+          // -- only re-enable blocks that aren't individually locked.
+          $container.find(".region-block").not("[data-locked]")
+              .find(".forward-primer, .reverse-primer").prop("disabled", false);
           $("#add_region_btn").show();
           $("#regions_help_text").show();
           $("#regions_locked_hint").hide();
@@ -1532,6 +1541,12 @@
           return;
       }
       var $newBlock = $("#regions_container .region-block").first().clone();
+      // A new block is never locked, even if it was cloned from one
+      // (the first declared region is often the locked one).
+      $newBlock.removeClass("region-locked").removeAttr("data-locked");
+      $newBlock.find(".locked-hint").remove();
+      $newBlock.find(".forward-primer, .reverse-primer").prop("disabled", false);
+      $newBlock.find(".remove-region-btn").show();
       $newBlock.find(".forward-primer").val("");
       $newBlock.find(".forward-primer option").show();
       $newBlock.find(".reverse-primer").empty().append('<option value="">------</option>');
@@ -1744,7 +1759,8 @@
                 },
                 error: function(xhr, status, error) {
                     console.error('Error:', error);
-                    $('#step_3_msg').html("<p>An error occurred while processing the file.</p>").removeClass('text-success').addClass('text-danger');
+                    var errorMsg = xhr.responseJSON ? xhr.responseJSON.error : "An error occurred while processing the file.";
+                    $('#step_3_msg').html("<p>" + errorMsg + "</p>").removeClass('text-success').addClass('text-danger');
 
                 }
             });
