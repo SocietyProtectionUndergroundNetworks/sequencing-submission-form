@@ -647,8 +647,8 @@ def generate_lotus2_report(
 
             # refDB / tax4refDB selection
             if analysis_type.name in ["ITS1", "ITS2"]:
-                refDB = "/lotus2_files/UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta"
-                tax4refDB = "/lotus2_files/UNITE_v10_sh_general_release_dynamic_all_19.02.2025.tax"
+                refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta"
+                tax4refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.tax"
             else:  # eukaryome
                 refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4.fasta"
                 tax4refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4_lotus.tax"
@@ -795,8 +795,8 @@ def generate_lotus2_report(
                     "FULL_ITS_UNITE",
                     "FULL_ITS_LSU_UNITE",
                 ]:
-                    refDB = "/lotus2_files/UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta"
-                    tax4refDB = "/lotus2_files/UNITE_v10_sh_general_release_dynamic_all_19.02.2025.tax"
+                    refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta"
+                    tax4refDB = "/lotus2_files/UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.tax"
                 else:
                     refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4.fasta"
                     tax4refDB = "/lotus2_files/mothur_EUK_ITS_v1.9.4_lotus.tax"

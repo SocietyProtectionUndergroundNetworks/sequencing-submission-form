@@ -9,7 +9,7 @@
       "parameters": [
         {
           "flag": "-refDB / -tax4refDB",
-          "value": "UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta / .tax",
+          "value": "UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta / .tax",
           "what_it_does": "Specifies the reference sequence database LotuS3 BLASTs OTUs against, and the matching taxonomy lookup file used to translate a hit into a taxonomic lineage.",
           "why_we_chose_it": "UNITE is the standard fungal ITS reference. It uses Species Hypotheses (SHs) that are versioned, stable identifiers comparable across studies and releases. We use the general release because UNITE recommends it for local BLAST searches, and this is how LotuS3 queries. We use the dynamic release that sets SH boundaries by taxonomic lineage rather than using the same clustering threshold across all taxa. Using the all eukaryote version rather than fungal only provides non-fungal outgroups to match off-target amplicons to for removal."
         },
@@ -203,7 +203,7 @@
       "parameters": [
         {
           "flag": "-refDB / -tax4refDB",
-          "value": "UNITE_v10_sh_general_release_dynamic_all_19.02.2025.fasta / .tax",
+          "value": "UNITE_v10_2_sh_general_release_dynamic_all_20.11.2026.fasta / .tax",
           "what_it_does": "Same UNITE database as the Illumina ITS1/ITS2 group above.",
           "why_we_chose_it": null
         },
